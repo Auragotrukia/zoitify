@@ -5,12 +5,13 @@ import { albumOf, artistNameOf, formatTime } from '../data/catalog'
 
 export function TrackCover({ track, size = 44, className = '', rounded = 6 }) {
   const album = albumOf(track)
-  if (album) {
+  const coverSrc = (album && album.cover) || (track && track.cover) || ''
+  if (coverSrc) {
     return (
       <img
         className={`track-cover ${className}`}
-        src={album.cover}
-        alt={`${album.title} cover`}
+        src={coverSrc}
+        alt={album ? `${album.title} cover` : (track && track.title) || 'Cover'}
         width={size}
         height={size}
         style={{ width: size, height: size, borderRadius: rounded }}

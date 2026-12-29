@@ -19,12 +19,25 @@ import {
   clearDownloads as clearOfflineCache,
 } from './lib/offline'
 import { UiContext } from './lib/uiContext'
+import { loadAddons, saveAddons, enabledAddonTracks, installAddon as addAddonTo } from './lib/addons'
+import {
+  connectDiscordRpc,
+  disconnectDiscordRpc,
+  setDiscordActivity,
+  clearDiscordActivity,
+  buildDiscordActivity,
+} from './lib/discordRpc'
+import { bindLockScreen, updateLockMetadata, updateLockPlayback, updateLockPosition } from './lib/mediaSession'
+import { handleSpotifyCallback, parseSpotifyCallback } from './lib/spotify'
+import { isNative } from './lib/http'
+import { App as CapApp } from '@capacitor/app'
 import Icon from './components/Icons'
 import PlayerBar from './components/PlayerBar'
 import RightPanel from './components/RightPanel'
 import FullPlayer from './components/FullPlayer'
 import SettingsSheet from './components/SettingsSheet'
 import AddToPlaylistModal from './components/AddToPlaylistModal'
+import { AddonsView, SpotifyView, YtMusicView } from './components/ServicesView'
 import { ReplayView, HistoryView } from './components/Insights'
 import {
   HomeView,
@@ -58,7 +71,14 @@ const DEFAULT_HOME_SECTIONS = {
 const freshIntegrations = () => ({
   lastfm: { apiKey: '', secret: '', sessionKey: '', username: '', pendingToken: '' },
   listenbrainz: { token: '', username: '' },
-  presence: { enabled: false, clientId: '', bridgeUrl: 'http://127.0.0.1:8765', showQuality: false },
+  presence: {
+    enabled: false,
+    mode: 'bridge',
+    clientId: '',
+    bridgeUrl: 'http://127.0.0.1:8765',
+    showQuality: false,
+  },
+  discord: { token: '', username: '', userId: '' },
 })
 
 function loadSaved() {
@@ -79,6 +99,7 @@ function loadIntegrations() {
       lastfm: { ...base.lastfm, ...(saved.lastfm || {}) },
       listenbrainz: { ...base.listenbrainz, ...(saved.listenbrainz || {}) },
       presence: { ...base.presence, ...(saved.presence || {}) },
+      discord: { ...base.discord, ...(saved.discord || {}) },
     }
   } catch (e) {
     return base
@@ -120,6 +141,8 @@ export default function App() {
   const [downloads, setDownloads] = useState(() => (Array.isArray(saved.downloaded) ? saved.downloaded : []))
   const [integrations, setIntegrations] = useState(loadIntegrations)
   const [presenceState, setPresenceState] = useState({ online: false, discord: false })
+  const [addons, setAddons] = useState(loadAddons)
+  const [settingsTab, setSettingsTab] = useState('sound')
   const [localTracks, setLocalTracks] = useState([])
   const [localBusy, setLocalBusy] = useState(false)
   const [settings, setSettings] = useState(() => {
@@ -138,6 +161,7 @@ export default function App() {
       blur: 'full',
       wordLyrics: true,
       lyricOffset: 0,
+      theme: 'midnight',
       ...s,
       homeSections: { ...DEFAULT_HOME_SECTIONS, ...(s.homeSections || {}) },
     }
@@ -176,6 +200,12 @@ export default function App() {
   const presencePrevRef = useRef(false)
   const timeRef = useRef(0)
   timeRef.current = currentTime
+  const actionsRef = useRef({})
+  const showSettingsRef = useRef(false)
+  showSettingsRef.current = showSettings
+  const fullPlayerRef = useRef(false)
+  fullPlayerRef.current = fullPlayer
+  const goBackRef = useRef(() => {})
   const durRef = useRef(0)
   durRef.current = duration
   const downloadsCheckedRef = useRef(false)
@@ -188,15 +218,20 @@ export default function App() {
   }, [])
 
   /* ------------------------------------------------------------ derived data */
+  const addonTracks = useMemo(() => enabledAddonTracks(addons), [addons])
+
   const byId = useMemo(() => {
     const m = { ...trackById }
+    addonTracks.forEach((t) => {
+      m[t.id] = t
+    })
     localTracks.forEach((t) => {
       m[t.id] = t
     })
     return m
-  }, [localTracks])
+  }, [localTracks, addonTracks])
 
-  const allTracks = useMemo(() => [...tracks, ...localTracks], [localTracks])
+  const allTracks = useMemo(() => [...tracks, ...addonTracks, ...localTracks], [addonTracks, localTracks])
   const currentId = queue.ids[queue.index] || null
   const currentTrack = currentId ? byId[currentId] || null : null
   const recentTracks = useMemo(
@@ -285,6 +320,30 @@ export default function App() {
     }
   }, [integrations])
 
+  useEffect(() => {
+    saveAddons(addons)
+  }, [addons])
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', settings.theme || 'midnight')
+  }, [settings.theme])
+
+  // Spotify login redirect on the web: ?code=...&state=... lands back on this page.
+  useEffect(() => {
+    const url = window.location.href
+    if (!parseSpotifyCallback(url)) return
+    handleSpotifyCallback(url)
+      .then((profile) => notify(profile ? `Logged in to Spotify as ${profile.name}` : 'Spotify login complete'))
+      .catch((e) => notify((e && e.message) || 'Spotify login failed'))
+      .finally(() => {
+        try {
+          window.history.replaceState({}, '', window.location.pathname)
+        } catch (e) {
+          /* ignore */
+        }
+      })
+  }, [notify])
+
   /* ------------------------------------------------------------ scrobble queue */
   useEffect(() => {
     scrobble.configure(integrations)
@@ -312,6 +371,7 @@ export default function App() {
   /* ------------------------------------------------------------ Discord Rich Presence */
   useEffect(() => {
     const cfg = integrations.presence
+    if (cfg.mode === 'token') return undefined
     const prev = presencePrevRef.current
     presencePrevRef.current = !!(cfg.enabled && cfg.clientId)
     if (!cfg.enabled || !cfg.clientId) {
@@ -371,9 +431,66 @@ export default function App() {
     currentId,
     isPlaying,
     integrations.presence.enabled,
+    integrations.presence.mode,
     integrations.presence.clientId,
     integrations.presence.bridgeUrl,
     integrations.presence.showQuality,
+  ])
+
+  /* ------------------------------------------------------------ Discord token RPC (BitChord-style) */
+  useEffect(() => {
+    const cfg = integrations.presence
+    const tok = (integrations.discord && integrations.discord.token) || ''
+    if (cfg.mode !== 'token' || !cfg.enabled || !tok) {
+      disconnectDiscordRpc()
+      return undefined
+    }
+    connectDiscordRpc(tok)
+    return undefined
+  }, [integrations.presence.mode, integrations.presence.enabled, integrations.discord && integrations.discord.token])
+
+  useEffect(() => {
+    const cfg = integrations.presence
+    const tok = (integrations.discord && integrations.discord.token) || ''
+    if (cfg.mode !== 'token' || !cfg.enabled || !tok) return
+    if (!currentTrack) {
+      clearDiscordActivity()
+      return
+    }
+    const album = albumOf(currentTrack)
+    const dur = durRef.current || currentTrack.duration || 0
+    const coverBase = (album && album.cover) || currentTrack.cover || '/icon.svg'
+    let coverUrl = ''
+    try {
+      coverUrl = new URL(coverBase, window.location.origin).href
+    } catch (e) {
+      coverUrl = ''
+    }
+    const act = buildDiscordActivity({
+      title: currentTrack.title,
+      artist: artistNameOf(currentTrack),
+      album: album ? album.title : currentTrack.album || '',
+      extra: cfg.showQuality
+        ? currentTrack.isLocal
+          ? 'Local file'
+          : currentTrack.isAddon
+            ? 'Add-on stream'
+            : 'MP3 128 kbps'
+        : '',
+      coverUrl,
+      isPlaying,
+      duration: dur,
+      position: Math.min(timeRef.current, dur),
+    })
+    setDiscordActivity(act)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    currentId,
+    isPlaying,
+    integrations.presence.mode,
+    integrations.presence.enabled,
+    integrations.presence.showQuality,
+    integrations.discord && integrations.discord.token,
   ])
 
   /* ------------------------------------------------------------ sleep timer */
@@ -443,7 +560,10 @@ export default function App() {
   const pushListenRef = useRef(pushListen)
   pushListenRef.current = pushListen
 
-  const playableSrc = useCallback(async (t) => (t && t.isLocal ? t.src : resolveSrc(t)), [])
+  const playableSrc = useCallback(
+    async (t) => (t && (t.isLocal || t.isAddon) ? t.src : resolveSrc(t)),
+    [],
+  )
 
   const startQueue = useCallback(
     async (ids, index = 0, label) => {
@@ -598,6 +718,74 @@ export default function App() {
     }
     playIndex(n)
   }
+
+  /* ------------------------------------------------------------ lock screen / notification player */
+  useEffect(() => {
+    actionsRef.current = {
+      play: () => {
+        if (!stateRef.current.isPlaying) togglePlay()
+      },
+      pause: () => {
+        if (stateRef.current.isPlaying) {
+          engineRef.current.pause()
+          setIsPlaying(false)
+        }
+      },
+      next: () => handleNext(),
+      prev: () => handlePrev(),
+      stop: () => {
+        engineRef.current.pause()
+        setIsPlaying(false)
+      },
+      seek: (t) => seek(t),
+      seekBy: (d) => seek(Math.max(0, timeRef.current + d)),
+    }
+  })
+
+  useEffect(() => {
+    bindLockScreen({
+      play: () => actionsRef.current.play && actionsRef.current.play(),
+      pause: () => actionsRef.current.pause && actionsRef.current.pause(),
+      next: () => actionsRef.current.next && actionsRef.current.next(),
+      prev: () => actionsRef.current.prev && actionsRef.current.prev(),
+      stop: () => actionsRef.current.stop && actionsRef.current.stop(),
+      seekTo: (t) => actionsRef.current.seek && actionsRef.current.seek(t),
+      seekBy: (d) => actionsRef.current.seekBy && actionsRef.current.seekBy(d),
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!currentTrack) {
+      updateLockPlayback(false, false)
+      return
+    }
+    const album = albumOf(currentTrack)
+    const coverBase = (album && album.cover) || currentTrack.cover || '/icon.svg'
+    let cover = ''
+    try {
+      cover = new URL(coverBase, window.location.origin).href
+    } catch (e) {
+      cover = ''
+    }
+    updateLockMetadata({
+      title: currentTrack.title,
+      artist: artistNameOf(currentTrack),
+      album: album ? album.title : currentTrack.album || 'Zoitify',
+      cover,
+    })
+  }, [currentId, currentTrack])
+
+  useEffect(() => {
+    updateLockPlayback(isPlaying, !!currentTrack)
+  }, [isPlaying, currentId, currentTrack])
+
+  const wholeSecond = Math.floor(currentTime)
+  useEffect(() => {
+    if (!currentTrack) return
+    const dur = duration || currentTrack.duration || 0
+    updateLockPosition(wholeSecond, dur, settings.speed || 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wholeSecond, duration, currentId, settings.speed])
 
   const handleEnded = () => {
     const engine = engineRef.current
@@ -957,6 +1145,27 @@ export default function App() {
     notify(`Exported ${listens.length} ${listens.length === 1 ? 'listen' : 'listens'}`)
   }, [history, byId, notify])
 
+  /* ------------------------------------------------------------ add-ons */
+  const handleInstallAddon = useCallback((manifest) => {
+    if (!manifest) return
+    setAddons((prev) => addAddonTo(prev, manifest))
+  }, [])
+
+  const handleRemoveAddon = useCallback(
+    (id) => {
+      setAddons((prev) => {
+        const target = prev.find((a) => a.id === id)
+        if (target) notify(`Removed add-on "${target.name}"`)
+        return prev.filter((a) => a.id !== id)
+      })
+    },
+    [notify],
+  )
+
+  const handleToggleAddon = useCallback((id, on) => {
+    setAddons((prev) => prev.map((a) => (a.id === id ? { ...a, enabled: !!on } : a)))
+  }, [])
+
   /* ------------------------------------------------------------ navigation */
   function go(v) {
     const cur = viewRef.current
@@ -973,6 +1182,51 @@ export default function App() {
     setView(prev || { name: 'home' })
     if (mainRef.current) mainRef.current.scrollTop = 0
   }
+  goBackRef.current = goBack
+
+  // Android: Spotify login returns through zoitify://callback, and the hardware
+  // back button closes sheets first, then walks back through views.
+  useEffect(() => {
+    if (!isNative()) return undefined
+    const subs = []
+    try {
+      CapApp.addListener('appUrlOpen', (event) => {
+        const url = event && event.url
+        if (!url) return
+        if (/^zoitify:\/\/callback/i.test(url) || /[?&]code=/.test(url)) {
+          handleSpotifyCallback(url)
+            .then((profile) => notify(profile ? `Logged in to Spotify as ${profile.name}` : 'Spotify login complete'))
+            .catch((e) => notify((e && e.message) || 'Spotify login failed'))
+        }
+      }).then((h) => subs.push(h))
+      CapApp.addListener('backButton', () => {
+        if (showSettingsRef.current) {
+          setShowSettings(false)
+          return
+        }
+        if (fullPlayerRef.current) {
+          setFullPlayer(false)
+          return
+        }
+        if (viewRef.current && viewRef.current.name !== 'home') {
+          goBackRef.current()
+          return
+        }
+        CapApp.minimizeApp()
+      }).then((h) => subs.push(h))
+    } catch (e) {
+      /* native plugins are not available on the web */
+    }
+    return () => {
+      subs.forEach((h) => {
+        try {
+          h.remove()
+        } catch (e) {
+          /* ignore */
+        }
+      })
+    }
+  }, [notify])
 
   const playIds = (ids, index = 0, label) => startQueue(ids, index, label)
 
@@ -1030,6 +1284,15 @@ export default function App() {
     localBusy,
     importFiles,
     openFilePicker: () => fileInputRef.current && fileInputRef.current.click(),
+    addons,
+    addonTracks,
+    installAddon: handleInstallAddon,
+    removeAddon: handleRemoveAddon,
+    toggleAddon: handleToggleAddon,
+    stopMain: () => {
+      engineRef.current.pause()
+      setIsPlaying(false)
+    },
     search: { query, setQuery, results: searchResults },
     playIds,
     shufflePlay,
@@ -1046,7 +1309,10 @@ export default function App() {
     clearHistory,
     onDownload: handleDownload,
     onRemoveDownload: handleRemoveDownload,
-    openSettings: () => setShowSettings(true),
+    openSettings: (tab) => {
+      if (typeof tab === 'string') setSettingsTab(tab)
+      setShowSettings(true)
+    },
     notify,
   }
 
@@ -1065,6 +1331,15 @@ export default function App() {
       break
     case 'local':
       content = <LocalView app={ctx} />
+      break
+    case 'addons':
+      content = <AddonsView app={ctx} />
+      break
+    case 'spotify':
+      content = <SpotifyView app={ctx} />
+      break
+    case 'ytmusic':
+      content = <YtMusicView app={ctx} />
       break
     case 'replay':
       content = <ReplayView app={ctx} />
@@ -1122,8 +1397,8 @@ export default function App() {
       <div className="app">
         <aside className="sidebar" aria-label="Main navigation">
           <button className="brand" onClick={() => go({ name: 'home' })} aria-label="Zoitify home">
-            <span className="brand-mark">
-              <Icon name="note" size={18} />
+            <span className="brand-mark has-logo">
+              <img src="/icon.svg" alt="" />
             </span>
             <span className="brand-name">Zoitify</span>
           </button>
@@ -1143,6 +1418,9 @@ export default function App() {
             </button>
             <button className={`side-item nav ${view.name === 'history' ? 'active' : ''}`} onClick={() => go({ name: 'history' })}>
               <Icon name="clock" size={20} /> History
+            </button>
+            <button className={`side-item nav ${view.name === 'addons' ? 'active' : ''}`} onClick={() => go({ name: 'addons' })}>
+              <Icon name="puzzle" size={20} /> Add-ons
             </button>
           </nav>
 
@@ -1199,8 +1477,8 @@ export default function App() {
           <header className="topbar">
             <div className="topbar-left">
               <button className="brand mobile-brand" onClick={() => go({ name: 'home' })} aria-label="Zoitify home">
-                <span className="brand-mark">
-                  <Icon name="note" size={16} />
+                <span className="brand-mark has-logo">
+                  <img src="/icon.svg" alt="" />
                 </span>
                 <span className="brand-name">Zoitify</span>
               </button>
@@ -1291,6 +1569,15 @@ export default function App() {
             onExportListens={exportListens}
             downloadedCount={downloadedTracks.length}
             onClearDownloads={handleClearDownloads}
+            initialTab={settingsTab}
+            addons={addons}
+            onInstallAddon={handleInstallAddon}
+            onRemoveAddon={handleRemoveAddon}
+            onToggleAddon={handleToggleAddon}
+            onOpenView={(name) => {
+              setShowSettings(false)
+              go({ name })
+            }}
           />
         )}
 

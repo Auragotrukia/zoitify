@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from './Icons'
 import IntegrationsPanel from './IntegrationsPanel'
+import AddonsPanel from './AddonsPanel'
 import { EQ_BANDS, EQ_PRESETS } from '../lib/audio'
 import { formatTime } from '../data/catalog'
 
@@ -10,7 +11,58 @@ const TABS = [
   { id: 'sound', label: 'Sound', icon: 'sliders' },
   { id: 'look', label: 'Look', icon: 'sparkles' },
   { id: 'connect', label: 'Connect', icon: 'link' },
+  { id: 'addons', label: 'Add-ons', icon: 'puzzle' },
   { id: 'data', label: 'Data', icon: 'download' },
+]
+const THEMES = [
+  {
+    id: 'midnight',
+    name: 'Midnight',
+    hint: 'The original dark look',
+    bg: '#060607',
+    a: '#b6f34a',
+    b: '#222229',
+  },
+  {
+    id: 'liquid-glass',
+    name: 'Liquid Glass',
+    hint: 'Frosted, glossy, glowing glass',
+    bg: 'linear-gradient(135deg, #0e1b33, #3a2f7a 55%, #0d4a44)',
+    a: '#6ff2c4',
+    b: 'rgba(255,255,255,0.4)',
+  },
+  {
+    id: 'amoled',
+    name: 'AMOLED Black',
+    hint: 'True black, easy on battery',
+    bg: '#000000',
+    a: '#b6f34a',
+    b: '#18181d',
+  },
+  {
+    id: 'aurora',
+    name: 'Aurora',
+    hint: 'Teal and violet glow',
+    bg: '#061019',
+    a: '#58f0d2',
+    b: '#5c2bd9',
+  },
+  {
+    id: 'ocean',
+    name: 'Ocean',
+    hint: 'Deep blue and sky',
+    bg: '#050f1c',
+    a: '#5cc8ff',
+    b: '#1a2f4a',
+  },
+  {
+    id: 'ember',
+    name: 'Ember',
+    hint: 'Warm orange on charcoal',
+    bg: '#130b08',
+    a: '#ff9a4d',
+    b: '#332017',
+  },
 ]
 const LAYOUTS = [
   { id: 'stack', label: 'Studio', hint: 'Cover on the left, controls and lyrics on the right' },
@@ -54,7 +106,7 @@ function downloadJson(filename, data) {
 
 export default function SettingsSheet(p) {
   const { settings, setSettings } = p
-  const [tab, setTab] = useState('sound')
+  const [tab, setTab] = useState(p.initialTab || 'sound')
   const [nerdTick, setNerdTick] = useState(0)
   const fileRef = useRef(null)
 
@@ -350,6 +402,33 @@ export default function SettingsSheet(p) {
           {tab === 'look' && (
             <>
               <section className="sheet-section">
+                <h3>Theme</h3>
+                <p className="muted small">Change the colors and surfaces of the whole app. Liquid Glass adds frosted, glossy panels.</p>
+                <div className="theme-grid" role="radiogroup" aria-label="App theme">
+                  {THEMES.map((t) => {
+                    const active = (settings.theme || 'midnight') === t.id
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`theme-card ${active ? 'active' : ''}`}
+                        onClick={() => setSettings((s) => ({ ...s, theme: t.id }))}
+                      >
+                        <span className="theme-swatch" style={{ background: t.bg }} aria-hidden="true">
+                          <i className="sw-a" style={{ background: t.a }} />
+                          <i className="sw-b" style={{ background: t.b }} />
+                        </span>
+                        <strong>{t.name}</strong>
+                        <span className="muted">{t.hint}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+
+              <section className="sheet-section">
                 <h3>Full player style</h3>
                 <p className="muted small">Pick how the full-screen player looks on wide screens.</p>
                 <div className="style-grid">
@@ -464,6 +543,18 @@ export default function SettingsSheet(p) {
               presenceState={p.presenceState}
               notify={p.notify}
               onExportListens={p.onExportListens}
+              onOpenView={p.onOpenView}
+            />
+          )}
+
+          {tab === 'addons' && (
+            <AddonsPanel
+              addons={p.addons || []}
+              onInstall={p.onInstallAddon}
+              onRemove={p.onRemoveAddon}
+              onToggle={p.onToggleAddon}
+              onOpenView={p.onOpenView}
+              notify={p.notify}
             />
           )}
 
@@ -522,16 +613,18 @@ export default function SettingsSheet(p) {
               <section className="sheet-section">
                 <h3>About Zoitify</h3>
                 <p className="muted small about-text">
-                  Zoitify is an ad-free music player built as a web app. It has BitChord and Mochy-style features:
+                  Zoitify is an ad-free music player for Android. It has BitChord and Mochy-style features:
                   crossfade and Automix, equalizer and Audio Lab, word-synced lyrics with an offset, sleep timer,
-                  Discord Rich Presence, Last.fm and ListenBrainz scrobbling with an offline queue, Replay stats and
-                  history, Top Picks and a gacha pick, player styles, home section control, local files and offline
-                  downloads.
+                  Discord Rich Presence (local bridge or account token), Spotify login, YouTube Music token login,
+                  add-ons with playable songs, themes like Liquid Glass, a lock screen and notification player,
+                  Last.fm and ListenBrainz scrobbling with an offline queue, Replay stats and history, Top Picks and a
+                  gacha pick, player styles, home section control, local files and offline downloads.
                 </p>
                 <p className="muted small about-text">
-                  The catalog is original demo music made for this project (see <code>scripts/synth.py</code>). Zoitify
-                  does not stream Spotify or YouTube Music, and it is not connected to or endorsed by Spotify, YouTube,
-                  BitChord or Mochy. Local files last until the page reloads. Everything else is saved in this browser.
+                  The built-in catalog is original demo music made for this project (see <code>scripts/synth.py</code>).
+                  Spotify and YouTube Music logins use your own accounts and stay on this device. Zoitify is not
+                  connected to or endorsed by Spotify, YouTube, BitChord or Mochy. Local files last until the app
+                  reloads. Everything else is saved on this device.
                 </p>
               </section>
             </>

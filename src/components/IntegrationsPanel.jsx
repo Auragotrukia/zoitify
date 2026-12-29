@@ -2,6 +2,30 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import Icon from './Icons'
 import * as scrobble from '../lib/scrobble'
 import { bridgeStatus } from '../lib/presence'
+import { openExternal } from '../lib/http'
+import {
+  connectDiscordRpc,
+  disconnectDiscordRpc,
+  getDiscordState,
+  subscribeDiscord,
+  validateDiscordToken,
+} from '../lib/discordRpc'
+import {
+  beginSpotifyAuth,
+  defaultSpotifyRedirectUri,
+  getSpotify,
+  isSpotifyConnected,
+  logoutSpotify,
+  saveSpotifyConfig,
+  subscribeSpotify,
+} from '../lib/spotify'
+import {
+  connectYtMusic,
+  getYtMusic,
+  isYtMusicConnected,
+  logoutYtMusic,
+  subscribeYtMusic,
+} from '../lib/ytmusic'
 
 function Switch({ checked, onChange, label }) {
   return (
@@ -31,11 +55,23 @@ const timeLabel = (ts) => {
   }
 }
 
-export default function IntegrationsPanel({ integrations, setIntegrations, presenceState, notify, onExportListens }) {
+export default function IntegrationsPanel({
+  integrations,
+  setIntegrations,
+  presenceState,
+  notify,
+  onExportListens,
+  onOpenView,
+}) {
   const snap = useSyncExternalStore(scrobble.subscribe, scrobble.getSnapshot)
+  const discord = useSyncExternalStore(subscribeDiscord, getDiscordState)
+  const sp = useSyncExternalStore(subscribeSpotify, getSpotify)
+  const yt = useSyncExternalStore(subscribeYtMusic, getYtMusic)
+
   const lf = integrations.lastfm
   const lb = integrations.listenbrainz
   const pr = integrations.presence
+  const mode = pr.mode === 'token' ? 'token' : 'bridge'
 
   const [lfBusy, setLfBusy] = useState(false)
   const [lfError, setLfError] = useState('')
@@ -43,6 +79,18 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
   const [lbError, setLbError] = useState('')
   const [checking, setChecking] = useState(false)
   const [bridge, setBridge] = useState(null)
+
+  const [dcBusy, setDcBusy] = useState(false)
+  const [dcError, setDcError] = useState('')
+
+  const [spClient, setSpClient] = useState(sp.clientId || '')
+  const [spRedirect, setSpRedirect] = useState(sp.redirectUri || defaultSpotifyRedirectUri())
+  const [spBusy, setSpBusy] = useState(false)
+  const [spError, setSpError] = useState('')
+
+  const [ytCookie, setYtCookie] = useState('')
+  const [ytBusy, setYtBusy] = useState(false)
+  const [ytError, setYtError] = useState('')
 
   const patch = (section, values) =>
     setIntegrations((prev) => ({ ...prev, [section]: { ...prev[section], ...values } }))
@@ -59,6 +107,11 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
     }
   }, [presenceState])
 
+  useEffect(() => {
+    if (sp.clientId) setSpClient(sp.clientId)
+    if (sp.redirectUri) setSpRedirect(sp.redirectUri)
+  }, [sp.clientId, sp.redirectUri])
+
   const checkBridge = async () => {
     setChecking(true)
     try {
@@ -72,6 +125,37 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
     }
   }
 
+  /* ------------------------------------------------ Discord token */
+  const connectDiscordToken = async () => {
+    setDcError('')
+    const tok = (integrations.discord && integrations.discord.token) || ''
+    if (!tok.trim()) {
+      setDcError('Paste your Discord token first')
+      return
+    }
+    setDcBusy(true)
+    try {
+      const info = await validateDiscordToken(tok)
+      patch('discord', { username: info.globalName || info.username || 'Discord user', userId: info.id })
+      if (!pr.enabled) patch('presence', { enabled: true })
+      connectDiscordRpc(tok)
+      notify(`Discord connected as ${info.username || info.globalName}`)
+    } catch (e) {
+      setDcError(e.message || 'Could not connect to Discord')
+    } finally {
+      setDcBusy(false)
+    }
+  }
+
+  const disconnectDiscordToken = () => {
+    disconnectDiscordRpc()
+    patch('discord', { token: '', username: '', userId: '' })
+    patch('presence', { enabled: false })
+    setDcError('')
+    notify('Discord disconnected')
+  }
+
+  /* ------------------------------------------------ Last.fm */
   const connectLastFm = async () => {
     setLfError('')
     setLfInfo('')
@@ -111,6 +195,7 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
     notify('Last.fm disconnected')
   }
 
+  /* ------------------------------------------------ ListenBrainz */
   const saveListenBrainz = () => {
     setLbError('')
     if (!lb.token.trim()) {
@@ -128,6 +213,50 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
     notify('ListenBrainz disconnected')
   }
 
+  /* ------------------------------------------------ Spotify */
+  const loginSpotify = async () => {
+    setSpError('')
+    setSpBusy(true)
+    try {
+      saveSpotifyConfig(spClient, spRedirect)
+      const url = await beginSpotifyAuth(spClient, spRedirect)
+      // On the web, come back to this tab so the SPA can read ?code=... .
+      // On Android, the system browser returns through zoitify://callback.
+      window.location.href = url
+    } catch (e) {
+      setSpError(e.message || 'Could not start Spotify login')
+      setSpBusy(false)
+    }
+  }
+
+  const logoutSpotifyNow = () => {
+    logoutSpotify()
+    setSpError('')
+    notify('Logged out of Spotify')
+  }
+
+  /* ------------------------------------------------ YouTube Music */
+  const connectYt = async () => {
+    setYtError('')
+    setYtBusy(true)
+    try {
+      const info = await connectYtMusic(ytCookie)
+      setYtCookie('')
+      notify(`YouTube Music connected${info && info.name ? ` as ${info.name}` : ''}`)
+    } catch (e) {
+      setYtError(e.message || 'Could not connect to YouTube Music')
+    } finally {
+      setYtBusy(false)
+    }
+  }
+
+  const disconnectYt = () => {
+    logoutYtMusic()
+    setYtError('')
+    notify('YouTube Music disconnected')
+  }
+
+  /* ------------------------------------------------ status labels */
   const bridgeTone = bridge && bridge.online ? (bridge.discord ? 'ok' : 'warn') : 'off'
   const bridgeText =
     bridge == null
@@ -138,6 +267,35 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
           ? 'Discord connected'
           : 'Discord not open'
 
+  const dcTone =
+    discord.status === 'connected'
+      ? 'ok'
+      : discord.status === 'connecting' || discord.status === 'reconnecting'
+        ? 'warn'
+        : discord.status === 'error'
+          ? 'warn'
+          : 'off'
+  const dcText =
+    discord.status === 'connected'
+      ? `Connected${discord.user && discord.user.username ? ` as ${discord.user.username}` : ''}`
+      : discord.status === 'connecting'
+        ? 'Connecting…'
+        : discord.status === 'reconnecting'
+          ? 'Reconnecting…'
+          : discord.status === 'error'
+            ? 'Connection failed'
+            : 'Not connected'
+
+  const spTone = isSpotifyConnected() && sp.profile ? 'ok' : isSpotifyConnected() ? 'warn' : 'off'
+  const spText = isSpotifyConnected()
+    ? sp.profile
+      ? `Connected as ${sp.profile.name}`
+      : 'Connected'
+    : 'Not connected'
+
+  const ytTone = isYtMusicConnected() ? 'ok' : 'off'
+  const ytText = isYtMusicConnected() ? `Connected${yt.name ? ` as ${yt.name}` : ''}` : 'Not connected'
+
   return (
     <div className="int-panel">
       {/* ------------------------------------------------ Discord */}
@@ -147,13 +305,36 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
             <h3>Discord Rich Presence</h3>
             <p className="muted small">Show the track, artist, album and progress on your Discord profile.</p>
           </div>
-          <StatusPill tone={bridgeTone}>{bridgeText}</StatusPill>
+          <StatusPill tone={mode === 'token' ? dcTone : bridgeTone}>{mode === 'token' ? dcText : bridgeText}</StatusPill>
+        </div>
+
+        <div className="chip-row" role="tablist" aria-label="Discord connection type">
+          <button
+            type="button"
+            className={`chip ${mode === 'bridge' ? 'active' : ''}`}
+            onClick={() => patch('presence', { mode: 'bridge' })}
+            aria-pressed={mode === 'bridge'}
+          >
+            Local bridge (PC)
+          </button>
+          <button
+            type="button"
+            className={`chip ${mode === 'token' ? 'active' : ''}`}
+            onClick={() => patch('presence', { mode: 'token' })}
+            aria-pressed={mode === 'token'}
+          >
+            Token (Android, like BitChord)
+          </button>
         </div>
 
         <div className="int-toggle-row">
           <div className="setting-label">
             <strong>Show what I play on Discord</strong>
-            <span>Off until you turn it on and add an application ID.</span>
+            <span>
+              {mode === 'token'
+                ? 'Uses your Discord account token to set your own status.'
+                : 'Off until you turn it on and add an application ID.'}
+            </span>
           </div>
           <Switch
             checked={!!pr.enabled}
@@ -162,34 +343,119 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
           />
         </div>
 
-        <div className="int-grid">
-          <label className="int-field">
-            <span>Discord application ID</span>
-            <input
-              className="text-input"
-              type="text"
-              inputMode="numeric"
-              placeholder="e.g. 123456789012345678"
-              value={pr.clientId}
-              onChange={(e) => patch('presence', { clientId: e.target.value.replace(/[^\d]/g, '').slice(0, 22) })}
-            />
-          </label>
-          <label className="int-field">
-            <span>Bridge URL</span>
-            <input
-              className="text-input"
-              type="text"
-              placeholder="http://127.0.0.1:8765"
-              value={pr.bridgeUrl}
-              onChange={(e) => patch('presence', { bridgeUrl: e.target.value })}
-            />
-          </label>
-        </div>
+        {mode === 'bridge' && (
+          <>
+            <div className="int-grid">
+              <label className="int-field">
+                <span>Discord application ID</span>
+                <input
+                  className="text-input"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="e.g. 123456789012345678"
+                  value={pr.clientId}
+                  onChange={(e) => patch('presence', { clientId: e.target.value.replace(/[^\d]/g, '').slice(0, 22) })}
+                />
+              </label>
+              <label className="int-field">
+                <span>Bridge URL</span>
+                <input
+                  className="text-input"
+                  type="text"
+                  placeholder="http://127.0.0.1:8765"
+                  value={pr.bridgeUrl}
+                  onChange={(e) => patch('presence', { bridgeUrl: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="int-actions">
+              <button className="btn ghost small" onClick={checkBridge} disabled={checking}>
+                <Icon name="link" size={16} /> {checking ? 'Checking…' : 'Check bridge'}
+              </button>
+              <a
+                className="text-btn"
+                href="https://discord.com/developers/applications"
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                Create a Discord application
+              </a>
+            </div>
+            <p className="muted small int-note">
+              Rich Presence with a bridge needs the Discord desktop app and <code>npm run presence</code> running on a
+              computer. On Android, use the Token mode instead.
+            </p>
+            {bridge && bridge.online && bridge.discord && (
+              <p className="int-ok small">
+                <Icon name="check" size={14} /> Bridge online on port 8765. Presence updates go out with each track
+                change.
+              </p>
+            )}
+            {bridge && bridge.checked && !bridge.online && (
+              <p className="int-warn small">{bridge.error || 'Bridge offline'} — start it with “npm run presence”.</p>
+            )}
+          </>
+        )}
+
+        {mode === 'token' && (
+          <>
+            {integrations.discord && integrations.discord.userId ? (
+              <>
+                <p className="int-ok small">
+                  <Icon name="check" size={14} /> Connected as{' '}
+                  <strong>{integrations.discord.username || discord.user?.globalName || 'Discord user'}</strong>
+                  {discord.status !== 'connected' && pr.enabled ? ' · connecting to the Discord gateway…' : ''}
+                </p>
+                {discord.status === 'error' && discord.error && <p className="int-warn small">{discord.error}</p>}
+                <div className="int-actions">
+                  <button className="btn ghost small" onClick={connectDiscordToken} disabled={dcBusy || !pr.enabled}>
+                    <Icon name="link" size={15} /> {dcBusy ? 'Connecting…' : 'Reconnect'}
+                  </button>
+                  <button className="text-btn danger" onClick={disconnectDiscordToken}>
+                    Disconnect
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <label className="int-field">
+                  <span>Discord account token</span>
+                  <input
+                    className="text-input"
+                    type="password"
+                    autoComplete="off"
+                    placeholder="Paste your Discord token"
+                    value={(integrations.discord && integrations.discord.token) || ''}
+                    onChange={(e) => patch('discord', { token: e.target.value.trim() })}
+                  />
+                </label>
+                <div className="int-actions">
+                  <button
+                    className="btn primary small"
+                    onClick={connectDiscordToken}
+                    disabled={dcBusy || !((integrations.discord && integrations.discord.token) || '').trim()}
+                  >
+                    <Icon name="link" size={15} /> {dcBusy ? 'Checking token…' : 'Connect Discord'}
+                  </button>
+                </div>
+                {dcError && <p className="int-warn small">{dcError}</p>}
+              </>
+            )}
+            <div className="warn-box">
+              <strong>Use at your own risk.</strong> Discord has no official API for this. Zoitify connects to Discord's
+              user gateway with your account token and identifies as “Discord Android”, the same method BitChord uses.
+              This is unofficial and Discord may treat it as a Terms of Service violation (account limits are
+              possible). The token stays on this device and is sent only to Discord. Never share it. To get it: open
+              discord.com in a desktop browser, log in, open Developer Tools → Network, click a request to
+              <code> /api/</code> and copy the <code>Authorization</code> request header value.
+            </div>
+          </>
+        )}
 
         <div className="int-toggle-row">
           <div className="setting-label">
             <strong>Show audio quality</strong>
-            <span>Adds “MP3 128 kbps” (or “Local file”) to the presence line.</span>
+            <span>Adds “MP3 128 kbps” (or “Add-on stream” / “Local file”) to the presence line.</span>
           </div>
           <Switch
             checked={!!pr.showQuality}
@@ -197,33 +463,137 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
             label="Show audio quality in Discord presence"
           />
         </div>
+      </section>
 
-        <div className="int-actions">
-          <button className="btn ghost small" onClick={checkBridge} disabled={checking}>
-            <Icon name="link" size={16} /> {checking ? 'Checking…' : 'Check bridge'}
-          </button>
-          <a
-            className="text-btn"
-            href="https://discord.com/developers/applications"
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            Create a Discord application
-          </a>
+      {/* ------------------------------------------------ Streaming accounts */}
+      <section className="int-card">
+        <div className="int-head">
+          <div>
+            <h3>Your streaming accounts</h3>
+            <p className="muted small">
+              Log in with your own account to open your library and play songs through that account.
+            </p>
+          </div>
         </div>
-        <p className="muted small int-note">
-          Rich Presence needs the Discord desktop app and the small local bridge. Run <code>npm run presence</code> in
-          the Zoitify folder while you listen. The bridge only listens on 127.0.0.1, and the application ID is not a
-          secret. SoundCloud-style browser tabs cannot reach Discord directly, so the bridge does that part.
-        </p>
-        {bridge && bridge.online && bridge.discord && (
-          <p className="int-ok small">
-            <Icon name="check" size={14} /> Bridge online on port 8765. Presence updates go out with each track change.
-          </p>
-        )}
-        {bridge && bridge.checked && !bridge.online && (
-          <p className="int-warn small">{bridge.error || 'Bridge offline'} — start it with “npm run presence”.</p>
-        )}
+
+        {/* Spotify */}
+        <div className="int-sub">
+          <div className="int-sub-head">
+            <strong>Spotify</strong>
+            <StatusPill tone={spTone}>{spText}</StatusPill>
+          </div>
+          {isSpotifyConnected() ? (
+            <>
+              <div className="int-actions">
+                <button className="btn primary small" onClick={() => onOpenView && onOpenView('spotify')}>
+                  <Icon name="note" size={15} /> Open my Spotify library
+                </button>
+                <button className="text-btn danger" onClick={logoutSpotifyNow}>
+                  Log out
+                </button>
+              </div>
+              {sp.profile && sp.profile.product && sp.profile.product !== 'premium' && (
+                <p className="int-warn small">
+                  This Spotify account is on the Free plan. Tracks open in the Spotify app; in-app playback needs
+                  Spotify Premium.
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="int-grid">
+                <label className="int-field">
+                  <span>Spotify app Client ID</span>
+                  <input
+                    className="text-input"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="From developer.spotify.com/dashboard"
+                    value={spClient}
+                    onChange={(e) => setSpClient(e.target.value.trim())}
+                  />
+                </label>
+                <label className="int-field">
+                  <span>Redirect URI</span>
+                  <input
+                    className="text-input"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="zoitify://callback"
+                    value={spRedirect}
+                    onChange={(e) => setSpRedirect(e.target.value.trim())}
+                  />
+                </label>
+              </div>
+              <div className="int-actions">
+                <button className="btn primary small" onClick={loginSpotify} disabled={spBusy || !spClient}>
+                  <Icon name="external" size={15} /> {spBusy ? 'Opening Spotify…' : 'Log in with Spotify'}
+                </button>
+                <a
+                  className="text-btn"
+                  href="https://developer.spotify.com/dashboard"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
+                  Create a Spotify app
+                </a>
+              </div>
+              {spError && <p className="int-warn small">{spError}</p>}
+              <p className="muted small int-note">
+                Create a free app in the Spotify Developer Dashboard. Add <code>zoitify://callback</code> to its
+                Redirect URIs (on Android) and paste the Client ID here. After login, Zoitify reads your liked songs and
+                playlists. In-app playback uses Spotify's Web Playback SDK and needs Spotify Premium and a browser with
+                DRM; in the Android app, tracks open in the Spotify app and play through your account.
+              </p>
+            </>
+          )}
+        </div>
+
+        {/* YouTube Music */}
+        <div className="int-sub">
+          <div className="int-sub-head">
+            <strong>YouTube Music (token login)</strong>
+            <StatusPill tone={ytTone}>{ytText}</StatusPill>
+          </div>
+          {isYtMusicConnected() ? (
+            <div className="int-actions">
+              <button className="btn primary small" onClick={() => onOpenView && onOpenView('ytmusic')}>
+                <Icon name="youtube" size={16} /> Open my YouTube Music library
+              </button>
+              <button className="text-btn danger" onClick={disconnectYt}>
+                Disconnect
+              </button>
+            </div>
+          ) : (
+            <>
+              <label className="int-field">
+                <span>YouTube Music cookie</span>
+                <textarea
+                  className="addon-textarea"
+                  style={{ minHeight: 76 }}
+                  autoComplete="off"
+                  spellCheck="false"
+                  placeholder="Paste the full Cookie header from music.youtube.com (must contain SAPISID or __Secure-3PAPISID)"
+                  value={ytCookie}
+                  onChange={(e) => setYtCookie(e.target.value)}
+                />
+              </label>
+              <div className="int-actions">
+                <button className="btn primary small" onClick={connectYt} disabled={ytBusy || !ytCookie.trim()}>
+                  <Icon name="youtube" size={16} /> {ytBusy ? 'Checking cookie…' : 'Connect YouTube Music'}
+                </button>
+              </div>
+              {ytError && <p className="int-warn small">{ytError}</p>}
+              <p className="muted small int-note">
+                There is no official YouTube Music login for this kind of app. Zoitify uses the same internal endpoints
+                as the web player, with your own cookie (kept on this device, sent only to YouTube). Log in at
+                music.youtube.com in a browser, open Developer Tools → Network, click a request and copy the whole{' '}
+                <code>Cookie</code> request header. Liked songs and playlists load reliably; direct in-app streaming is
+                best-effort and falls back to opening the track in YouTube Music.
+              </p>
+            </>
+          )}
+        </div>
       </section>
 
       {/* ------------------------------------------------ Scrobbling */}
@@ -250,7 +620,13 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
             </button>
           )}
           {snap.queue.length > 0 && (
-            <button className="text-btn danger" onClick={() => { scrobble.clearQueue(); notify('Scrobble queue cleared') }}>
+            <button
+              className="text-btn danger"
+              onClick={() => {
+                scrobble.clearQueue()
+                notify('Scrobble queue cleared')
+              }}
+            >
               Clear queue
             </button>
           )}
@@ -338,7 +714,14 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
           </div>
           {lb.token ? (
             <div className="int-actions">
-              <button className="btn ghost small" onClick={() => { scrobble.flush(); notify('Sending queued plays') }} disabled={snap.busy}>
+              <button
+                className="btn ghost small"
+                onClick={() => {
+                  scrobble.flush()
+                  notify('Sending queued plays')
+                }}
+                disabled={snap.busy}
+              >
                 <Icon name="upload" size={15} /> Send queued plays
               </button>
               <button className="text-btn danger" onClick={disconnectListenBrainz}>
@@ -389,10 +772,10 @@ export default function IntegrationsPanel({ integrations, setIntegrations, prese
           )}
         </div>
 
-        {/* Spotify */}
+        {/* Spotify scrobbling */}
         <div className="int-sub">
           <div className="int-sub-head">
-            <strong>Spotify</strong>
+            <strong>Spotify scrobbling</strong>
             <StatusPill tone="off">Not possible</StatusPill>
           </div>
           <p className="muted small int-note">
