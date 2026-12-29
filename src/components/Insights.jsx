@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Icon from './Icons'
-import { albums, artists, artistNameOf, formatTime, trackById } from '../data/catalog'
-import { buildStats, dailyActivity, periodStart } from '../lib/listens'
+import { TrackCover } from './TrackList'
+import { albumById, artistById, artistNameOf, formatTime } from '../data/catalog'
+import { buildStats, dailyActivity } from '../lib/listens'
 
 const PERIODS = [
   { id: 'all', label: 'All time' },
@@ -9,457 +10,430 @@ const PERIODS = [
   { id: 'year', label: 'This year' },
 ]
 
-const fmtMs = (ms) => {
-  const min = Math.round((ms || 0) / 60000)
-  if (min < 60) return `${min} min`
-  const h = Math.floor(min / 60)
-  return `${h} h ${min % 60} min`
+const periodLabel = (p) => PERIODS.find((x) => x.id === p)?.label || 'All time'
+
+const fmtMinutes = (min) => {
+  if (min >= 60) {
+    const h = Math.floor(min / 60)
+    const m = min % 60
+    return `${h} hr ${m} min`
+  }
+  return `${min} min`
 }
 
-const fmtDate = (ts) => {
+const dayLabel = (ts) => {
   try {
-    return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+    return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   } catch (e) {
     return ''
   }
 }
 
-const fmtWhen = (ts) => {
-  try {
-    return new Date(ts).toLocaleString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  } catch (e) {
-    return ''
-  }
+function whenLabel(ts) {
+  const d = new Date(ts)
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  if (ts >= today) return `Today, ${time}`
+  if (ts >= today - 86400000) return `Yesterday, ${time}`
+  const date = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return `${date}, ${time}`
 }
 
-function BarChart({ days }) {
-  const max = Math.max(1, ...days.map((d) => d.count))
-  return (
-    <div className="day-chart" role="img" aria-label="Plays per day, last 14 days">
-      {days.map((d) => {
-        const label = new Date(d.day).toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2)
-        const h = Math.max(4, Math.round((d.count / max) * 100))
-        return (
-          <div key={d.day} className={`day-col ${d.count ? 'has' : ''}`} title={`${d.count} ${d.count === 1 ? 'play' : 'plays'}`}>
-            <div className="day-bar-wrap">
-              <div className="day-bar" style={{ height: `${h}%` }} />
-            </div>
-            <span className="day-count">{d.count || ''}</span>
-            <span className="day-label">{label}</span>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
+/* ---------------------------------------------------------------- share card */
 
-// Draws the Replay share card on a canvas and returns a PNG blob.
-async function makeShareCard(stats, periodLabel, bars) {
+function drawShareCard(stats, period, byId) {
   const W = 1080
   const H = 1350
-  if (document.fonts && document.fonts.ready) {
-    try {
-      await document.fonts.ready
-    } catch (e) {
-      /* ignore */
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const c = canvas.getContext('2d')
+
+  // Background
+  const bg = c.createLinearGradient(0, 0, W, H)
+  bg.addColorStop(0, '#141415')
+  bg.addColorStop(0.55, '#0b0b0e')
+  bg.addColorStop(1, '#10200a')
+  c.fillStyle = bg
+  c.fillRect(0, 0, W, H)
+
+  // Glow
+  const glow = c.createRadialGradient(W * 0.85, H * 0.1, 20, W * 0.85, H * 0.1, 560)
+  glow.addColorStop(0, 'rgba(182, 243, 74, 0.5)')
+  glow.addColorStop(1, 'rgba(182, 243, 74, 0)')
+  c.fillStyle = glow
+  c.fillRect(0, 0, W, H)
+
+  c.fillStyle = '#b6f34a'
+  c.font = '800 34px Inter, "Segoe UI", Arial, sans-serif'
+  c.fillText('ZOITIFY REPLAY', 72, 128)
+
+  c.fillStyle = 'rgba(255,255,255,0.62)'
+  c.font = '600 30px Inter, "Segoe UI", Arial, sans-serif'
+  c.fillText(periodLabel(period), 72, 176)
+
+  c.fillStyle = '#ffffff'
+  c.font = '800 150px Inter, "Segoe UI", Arial, sans-serif'
+  c.fillText(`${stats.minutes}`, 68, 360)
+  const minWidth = c.measureText(`${stats.minutes}`).width
+  c.fillStyle = '#b6f34a'
+  c.font = '800 54px Inter, "Segoe UI", Arial, sans-serif'
+  c.fillText('min', 68 + minWidth + 22, 360)
+
+  c.fillStyle = 'rgba(255,255,255,0.72)'
+  c.font = '600 36px Inter, "Segoe UI", Arial, sans-serif'
+  c.fillText(`${stats.plays} plays · ${stats.uniqueArtists} artists · ${stats.uniqueTracks} songs`, 72, 428)
+
+  // Cards
+  const card = (x, y, w, h, label, value, sub) => {
+    c.fillStyle = 'rgba(255,255,255,0.06)'
+    c.beginPath()
+    if (c.roundRect) c.roundRect(x, y, w, h, 34)
+    else c.rect(x, y, w, h)
+    c.fill()
+    c.strokeStyle = 'rgba(255,255,255,0.1)'
+    c.lineWidth = 2
+    c.stroke()
+    c.fillStyle = 'rgba(255,255,255,0.55)'
+    c.font = '700 26px Inter, "Segoe UI", Arial, sans-serif'
+    c.fillText(label.toUpperCase(), x + 34, y + 60)
+    c.fillStyle = '#ffffff'
+    c.font = '800 54px Inter, "Segoe UI", Arial, sans-serif'
+    c.fillText(value, x + 34, y + 136, w - 68)
+    if (sub) {
+      c.fillStyle = 'rgba(255,255,255,0.6)'
+      c.font = '600 30px Inter, "Segoe UI", Arial, sans-serif'
+      c.fillText(sub, x + 34, y + 190, w - 68)
     }
   }
-  const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
-  const g = c.getContext('2d')
-  const bg = g.createLinearGradient(0, 0, W, H)
-  bg.addColorStop(0, '#0c0d10')
-  bg.addColorStop(0.55, '#15131c')
-  bg.addColorStop(1, '#0b1410')
-  g.fillStyle = bg
-  g.fillRect(0, 0, W, H)
 
-  // Soft accent glow, like the app background.
-  const glow = g.createRadialGradient(W * 0.82, H * 0.12, 20, W * 0.82, H * 0.12, 620)
-  glow.addColorStop(0, 'rgba(190, 242, 100, 0.22)')
-  glow.addColorStop(1, 'rgba(190, 242, 100, 0)')
-  g.fillStyle = glow
-  g.fillRect(0, 0, W, H)
-  const glow2 = g.createRadialGradient(W * 0.1, H * 0.9, 20, W * 0.1, H * 0.9, 560)
-  glow2.addColorStop(0, 'rgba(167, 139, 250, 0.18)')
-  glow2.addColorStop(1, 'rgba(167, 139, 250, 0)')
-  g.fillStyle = glow2
-  g.fillRect(0, 0, W, H)
+  const topArtist = stats.topArtists[0] ? artistById[stats.topArtists[0].id] : null
+  const topTrack = stats.topTracks[0] ? stats.topTracks[0] : null
+  const topTrackTitle = topTrack && byId[topTrack.id] ? byId[topTrack.id].title : '—'
 
-  const FONT = '"Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif'
-  const pad = 84
+  card(
+    72,
+    500,
+    452,
+    226,
+    'Top artist',
+    topArtist ? topArtist.name : '—',
+    stats.topArtists[0] ? `${stats.topArtists[0].plays} plays` : 'Play more to fill this in',
+  )
+  card(
+    556,
+    500,
+    452,
+    226,
+    'Top album',
+    stats.topAlbums[0] ? albumById[stats.topAlbums[0].id]?.title || '—' : '—',
+    stats.topAlbums[0] ? `${stats.topAlbums[0].plays} plays` : ' ',
+  )
 
-  // Header: mark + wordmark + period pill.
-  g.fillStyle = '#bef264'
-  g.beginPath()
-  g.roundRect(pad, pad, 66, 66, 20)
-  g.fill()
-  g.fillStyle = '#0c0d10'
-  g.beginPath()
-  g.arc(pad + 33, pad + 33, 17, 0, Math.PI * 2)
-  g.fill()
-  g.fillStyle = '#bef264'
-  g.beginPath()
-  g.arc(pad + 33, pad + 33, 6, 0, Math.PI * 2)
-  g.fill()
+  card(
+    72,
+    760,
+    936,
+    226,
+    'Top song',
+    topTrackTitle,
+    topTrack ? `${topTrack.plays} plays` : 'Play more to fill this in',
+  )
 
-  g.fillStyle = '#f5f5f4'
-  g.font = `800 42px ${FONT}`
-  g.textBaseline = 'middle'
-  g.fillText('Zoitify', pad + 92, pad + 28)
-  g.fillStyle = '#a1a1aa'
-  g.font = `600 24px ${FONT}`
-  g.fillText('Replay', pad + 92, pad + 62)
-
-  const pill = periodLabel.toUpperCase()
-  g.font = `700 22px ${FONT}`
-  const pw = g.measureText(pill).width + 52
-  g.fillStyle = 'rgba(255,255,255,0.07)'
-  g.beginPath()
-  g.roundRect(W - pad - pw, pad + 16, pw, 46, 23)
-  g.fill()
-  g.strokeStyle = 'rgba(255,255,255,0.14)'
-  g.lineWidth = 2
-  g.stroke()
-  g.fillStyle = '#d4d4d8'
-  g.textAlign = 'center'
-  g.fillText(pill, W - pad - pw / 2, pad + 40)
-  g.textAlign = 'left'
-
-  // Big numbers.
-  let y = pad + 190
-  g.fillStyle = '#a1a1aa'
-  g.font = `600 26px ${FONT}`
-  g.fillText('MINUTES LISTENED', pad, y)
-  g.fillStyle = '#f5f5f4'
-  g.font = `800 150px ${FONT}`
-  g.fillText(String(stats.minutes), pad, y + 96)
-
-  const colX = W - pad - 300
-  g.fillStyle = '#a1a1aa'
-  g.font = `600 26px ${FONT}`
-  g.fillText('PLAYS', colX, y)
-  g.fillStyle = '#bef264'
-  g.font = `800 84px ${FONT}`
-  g.fillText(String(stats.plays), colX, y + 70)
-  g.fillStyle = '#a1a1aa'
-  g.font = `600 24px ${FONT}`
-  g.fillText(`${stats.uniqueArtists} ${stats.uniqueArtists === 1 ? 'artist' : 'artists'} · ${stats.uniqueTracks} ${stats.uniqueTracks === 1 ? 'song' : 'songs'}`, colX, y + 142)
-
-  // 14-day bars.
-  y += 230
-  g.fillStyle = '#a1a1aa'
-  g.font = `600 22px ${FONT}`
-  g.fillText('LAST 14 DAYS', pad, y)
-  y += 26
-  const chartW = W - pad * 2
-  const chartH = 170
-  const max = Math.max(1, ...bars.map((b) => b.count))
-  const gap = chartW / bars.length
-  bars.forEach((b, i) => {
-    const bh = Math.max(5, Math.round((b.count / max) * chartH))
-    const x = pad + gap * i + gap * 0.22
-    g.fillStyle = b.count ? '#bef264' : 'rgba(255,255,255,0.09)'
-    g.beginPath()
-    g.roundRect(x, y + chartH - bh, gap * 0.56, bh, 8)
-    g.fill()
-  })
-
-  // Top songs list.
-  y += chartH + 74
-  g.fillStyle = '#a1a1aa'
-  g.font = `600 24px ${FONT}`
-  g.fillText('TOP SONGS', pad, y)
-  y += 26
-  const top = stats.topTracks.slice(0, 5)
-  if (!top.length) {
-    g.fillStyle = '#71717a'
-    g.font = `600 28px ${FONT}`
-    g.fillText('No plays yet. Start listening.', pad, y + 48)
-  }
-  top.forEach((item, i) => {
-    const t = trackById[item.id]
-    if (!t) return
-    y += 92
-    g.fillStyle = '#71717a'
-    g.font = `800 34px ${FONT}`
-    g.fillText(String(i + 1), pad, y)
-    g.fillStyle = '#f5f5f4'
-    g.font = `700 36px ${FONT}`
-    g.fillText(t.title, pad + 62, y - 4, W - pad * 2 - 360)
-    g.fillStyle = '#a1a1aa'
-    g.font = `500 26px ${FONT}`
-    g.fillText(artistNameOf(t), pad + 62, y + 34, W - pad * 2 - 360)
-    g.textAlign = 'right'
-    g.fillStyle = '#bef264'
-    g.font = `700 28px ${FONT}`
-    g.fillText(`${item.plays} ${item.plays === 1 ? 'play' : 'plays'}`, W - pad, y + 6)
-    g.textAlign = 'left'
-  })
-
-  // Footer.
-  g.fillStyle = '#71717a'
-  g.font = `600 24px ${FONT}`
-  g.fillText('Listened on Zoitify — no ads, no account', pad, H - 64)
-
-  return new Promise((resolve) => c.toBlob((blob) => resolve(blob), 'image/png'))
+  // Footer
+  c.fillStyle = 'rgba(255,255,255,0.5)'
+  c.font = '600 28px Inter, "Segoe UI", Arial, sans-serif'
+  c.fillText('Zoitify · ad-free music player', 72, H - 86)
+  c.fillStyle = '#b6f34a'
+  c.beginPath()
+  c.arc(W - 110, H - 100, 26, 0, Math.PI * 2)
+  c.fill()
+  return canvas
 }
 
-export function ReplayView({ history, onPlay }) {
+/* ---------------------------------------------------------------- replay */
+
+export function ReplayView({ app }) {
   const [period, setPeriod] = useState('all')
-  const [toast, setToast] = useState('')
   const [busy, setBusy] = useState(false)
-  const timer = useRef(null)
+  const now = Date.now()
+  const stats = useMemo(() => buildStats(app.history, app.byId, period, now), [app.history, app.byId, period, now])
+  const activity = useMemo(() => dailyActivity(app.history, 14, now), [app.history, now])
 
-  useEffect(() => () => clearTimeout(timer.current), [])
-  const flash = (msg) => {
-    setToast(msg)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setToast(''), 2800)
-  }
+  const topTrackItems = stats.topTracks.map((x) => ({ ...x, track: app.byId[x.id] })).filter((x) => x.track)
+  const maxDay = Math.max(1, ...activity.map((d) => d.count))
+  const topArtist = stats.topArtists[0] ? artistById[stats.topArtists[0].id] : null
 
-  const stats = useMemo(() => buildStats(history, trackById, period), [history, period])
-  const bars = useMemo(() => dailyActivity(history, 14), [history])
-  const periodLabel = (PERIODS.find((p) => p.id === period) || PERIODS[0]).label
-  const from = periodStart(period)
-  const recent = useMemo(() => (history || []).slice(0, 5), [history])
-
-  const share = async () => {
-    if (busy) return
+  const downloadCard = async () => {
     setBusy(true)
     try {
-      const blob = await makeShareCard(stats, periodLabel, bars)
+      const canvas = drawShareCard(stats, period, app.byId)
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
       if (!blob) throw new Error('no image')
-      const file = new File([blob], `zoitify-replay-${period}-${new Date().toISOString().slice(0, 10)}.png`, { type: 'image/png' })
-      const canShareFiles =
-        typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })
-      if (canShareFiles && navigator.share) {
-        try {
-          await navigator.share({ files: [file], title: 'My Zoitify Replay' })
-          flash('Share card ready')
-          setBusy(false)
-          return
-        } catch (e) {
-          if (e && e.name === 'AbortError') {
-            setBusy(false)
-            return
-          }
-        }
-      }
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = file.name
+      a.download = `zoitify-replay-${period}-${new Date().toISOString().slice(0, 10)}.png`
       document.body.appendChild(a)
       a.click()
       a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 4000)
-      flash('Share card saved as PNG')
+      setTimeout(() => URL.revokeObjectURL(url), 3000)
+      app.notify('Replay card downloaded')
     } catch (e) {
-      flash('Could not make the share card')
+      app.notify('Could not make the share card in this browser')
+    } finally {
+      setBusy(false)
     }
-    setBusy(false)
   }
 
-  const topList = (items, lookup, sub) => (
-    <ol className="replay-rank">
-      {items.map((item, i) => {
-        const obj = lookup[item.id]
-        if (!obj) return null
-        return (
-          <li key={item.id}>
-            <span className="rank-num">{String(i + 1).padStart(2, '0')}</span>
-            <span className="rank-main">
-              <span className="rank-title">{obj.title || obj.name}</span>
-              <span className="rank-sub">{sub(obj)}</span>
-            </span>
-            <span className="rank-plays">
-              {item.plays} {item.plays === 1 ? 'play' : 'plays'}
-            </span>
-          </li>
-        )
-      })}
-    </ol>
-  )
-
   return (
-    <div className="view replay-view">
-      <header className="view-head replay-head">
+    <div className="view replay">
+      <header className="replay-head">
         <div>
-          <div className="section-kicker">Your listening</div>
-          <h1>Replay</h1>
+          <div className="section-kicker">Zoitify Replay</div>
+          <h1>Your listening, counted</h1>
+          <p className="muted">
+            Every play past half a song lands here. Stats stay in this browser and never leave your device.
+          </p>
         </div>
-        <div className="replay-actions">
-          <div className="seg" role="tablist" aria-label="Replay period">
-            {PERIODS.map((p) => (
-              <button key={p.id} role="tab" aria-selected={period === p.id} className={period === p.id ? 'on' : ''} onClick={() => setPeriod(p.id)}>
-                {p.label}
+        <div className="hero-actions">
+          <div className="chip-row">
+            {PERIODS.map((x) => (
+              <button
+                key={x.id}
+                className={`chip ${period === x.id ? 'active' : ''}`}
+                onClick={() => setPeriod(x.id)}
+                aria-pressed={period === x.id}
+              >
+                {x.label}
               </button>
             ))}
           </div>
-          <button className="btn primary" onClick={share} disabled={busy}>
-            <Icon name="share" size={18} />
-            {busy ? 'Making card…' : 'Share card'}
-          </button>
         </div>
       </header>
 
       {stats.plays === 0 ? (
-        <div className="empty-state">
-          <div className="empty-icon">
-            <Icon name="chart" size={26} />
+        <div className="empty-state replay-empty">
+          <div className="panel-empty-art">
+            <Icon name="chart" size={36} />
           </div>
-          <h2>No listens yet</h2>
-          <p>Play a song for a little while and it will show up here.</p>
+          <h3>No listens yet</h3>
+          <p className="muted">
+            Play a track for at least half its length, then come back. History, Replay and scrobbling all count the same
+            plays.
+          </p>
+          <button className="btn primary" onClick={() => app.playIds(app.topPicks, 0, 'Top Picks')}>
+            <Icon name="play" size={18} /> Play Top Picks
+          </button>
         </div>
       ) : (
         <>
-          <div className="replay-tiles">
-            <div className="replay-tile big">
-              <span className="tile-label">Minutes listened</span>
-              <span className="tile-value">{stats.minutes}</span>
-              <span className="tile-sub">
-                {stats.firstAt ? `Since ${fmtDate(stats.firstAt)}` : 'Your plays'}
+          <div className="stat-grid">
+            <div className="stat-card">
+              <span className="stat-label">Minutes listened</span>
+              <strong className="stat-value">{fmtMinutes(stats.minutes)}</strong>
+              <span className="muted small">for {periodLabel(period).toLowerCase()}</span>
+            </div>
+            <div className="stat-card">
+              <span className="stat-label">Plays</span>
+              <strong className="stat-value">{stats.plays}</strong>
+              <span className="muted small">{stats.uniqueTracks} different songs</span>
+            </div>
+            <div className="stat-card">
+              <span className="stat-label">Top artist</span>
+              <strong className="stat-value small-value">{topArtist ? topArtist.name : '—'}</strong>
+              <span className="muted small">
+                {stats.topArtists[0] ? `${stats.topArtists[0].plays} plays` : 'Keep listening'}
               </span>
             </div>
-            <div className="replay-tile">
-              <span className="tile-label">Plays</span>
-              <span className="tile-value small">{stats.plays}</span>
-              <span className="tile-sub">Counted at half a song</span>
-            </div>
-            <div className="replay-tile">
-              <span className="tile-label">Artists</span>
-              <span className="tile-value small">{stats.uniqueArtists}</span>
-              <span className="tile-sub">{stats.uniqueTracks} songs</span>
-            </div>
-            <div className="replay-tile">
-              <span className="tile-label">Time</span>
-              <span className="tile-value small">{fmtMs(stats.ms)}</span>
-              <span className="tile-sub">In {periodLabel.toLowerCase()}</span>
-            </div>
           </div>
-
-          <section className="replay-card">
-            <div className="replay-card-head">
-              <h2>Last 14 days</h2>
-              <span className="muted">Plays per day</span>
-            </div>
-            <BarChart days={bars} />
-          </section>
 
           <div className="replay-cols">
-            <section className="replay-card">
-              <div className="replay-card-head">
-                <h2>Top songs</h2>
+            <section className="replay-block">
+              <div className="section-head-row">
+                <h3>Top songs</h3>
+                <span className="muted small">ranked by plays, then minutes</span>
               </div>
-              {topList(stats.topTracks.slice(0, 5), trackById, (t) => artistNameOf(t))}
-            </section>
-            <section className="replay-card">
-              <div className="replay-card-head">
-                <h2>Top artists</h2>
-              </div>
-              {topList(
-                stats.topArtists.slice(0, 5),
-                artists,
-                (a) => `${a.plays ? '' : ''}${albums.filter((al) => al.artistId === a.id).length} albums`,
-              )}
-            </section>
-          </div>
-
-          <section className="replay-card">
-            <div className="replay-card-head">
-              <h2>Top albums</h2>
-            </div>
-            {topList(stats.topAlbums.slice(0, 4), albums, (al) => artistNameOf(al))}
-          </section>
-
-          {recent.length > 0 && (
-            <section className="replay-card">
-              <div className="replay-card-head">
-                <h2>Recently played</h2>
-              </div>
-              <div className="replay-recent">
-                {recent.map((h) => {
-                  const t = trackById[h.trackId]
-                  if (!t) return null
+              <div className="replay-list">
+                {topTrackItems.slice(0, 5).map((x, i) => {
+                  const album = x.track.albumId ? albumById[x.track.albumId] : null
                   return (
-                    <button key={h.id} className="recent-chip" onClick={() => onPlay(t)} title={`Play ${t.title}`}>
-                      <Icon name="play" size={14} />
-                      <span className="recent-title">{t.title}</span>
-                      <span className="recent-artist">{artistNameOf(t)}</span>
+                    <button
+                      key={x.id}
+                      className="replay-row"
+                      onClick={() =>
+                        app.playIds(
+                          topTrackItems.map((t) => t.id),
+                          i,
+                          'Replay · Top songs',
+                        )
+                      }
+                    >
+                      <span className="replay-rank">{i + 1}</span>
+                      <TrackCover track={x.track} size={44} />
+                      <span className="replay-meta">
+                        <span className="q-title">{x.track.title}</span>
+                        <span className="q-artist">{artistNameOf(x.track)}</span>
+                      </span>
+                      <span className="replay-plays">
+                        {x.plays} {x.plays === 1 ? 'play' : 'plays'}
+                        <span className="muted small"> · {fmtMinutes(Math.round(x.ms / 60000))}</span>
+                      </span>
+                      <Icon name="play" size={15} />
                     </button>
                   )
                 })}
               </div>
-            </section>
-          )}
-        </>
-      )}
 
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
+              <div className="section-head-row replay-subhead">
+                <h3>Last 14 days</h3>
+                <span className="muted small">{activity.reduce((s, d) => s + d.count, 0)} plays</span>
+              </div>
+              <div className="activity-chart" role="img" aria-label="Plays per day over the last 14 days">
+                {activity.map((d) => (
+                  <div className="activity-col" key={d.day} title={`${dayLabel(d.day)}: ${d.count} plays`}>
+                    <div className="activity-bar-wrap">
+                      <div className="activity-bar" style={{ height: `${Math.max(4, (d.count / maxDay) * 100)}%` }} />
+                    </div>
+                    <span>{new Date(d.day).getDate()}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="replay-block">
+              <div className="section-head-row">
+                <h3>Top artists</h3>
+                <span className="muted small">by plays</span>
+              </div>
+              <div className="bar-list">
+                {stats.topArtists.slice(0, 4).map((a) => {
+                  const artist = artistById[a.id]
+                  if (!artist) return null
+                  const pct = Math.round((a.plays / stats.topArtists[0].plays) * 100)
+                  return (
+                    <button key={a.id} className="bar-row" onClick={() => app.go({ name: 'artist', id: a.id })}>
+                      <span className="bar-name">{artist.name}</span>
+                      <span className="bar-track">
+                        <i style={{ width: `${pct}%`, background: artist.color }} />
+                      </span>
+                      <span className="bar-val">{a.plays}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="section-head-row replay-subhead">
+                <h3>Top albums</h3>
+                <span className="muted small">by plays</span>
+              </div>
+              <div className="bar-list">
+                {stats.topAlbums.slice(0, 4).map((a) => {
+                  const album = albumById[a.id]
+                  if (!album) return null
+                  const pct = Math.round((a.plays / stats.topAlbums[0].plays) * 100)
+                  return (
+                    <button key={a.id} className="bar-row" onClick={() => app.go({ name: 'album', id: a.id })}>
+                      <span className="bar-name">{album.title}</span>
+                      <span className="bar-track">
+                        <i style={{ width: `${pct}%`, background: album.color }} />
+                      </span>
+                      <span className="bar-val">{a.plays}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="replay-share">
+                <div>
+                  <strong>Share your Replay</strong>
+                  <span className="muted small">Download a card with your numbers as a PNG.</span>
+                </div>
+                <button className="btn primary" onClick={downloadCard} disabled={busy}>
+                  <Icon name="share" size={17} /> {busy ? 'Making card…' : 'Download card'}
+                </button>
+              </div>
+            </section>
+          </div>
+        </>
       )}
     </div>
   )
 }
 
-export function HistoryView({ history, onPlay, onRemove, onClear }) {
-  const rows = history || []
+/* ---------------------------------------------------------------- history */
+
+export function HistoryView({ app }) {
+  const rows = app.history
+    .map((h, index) => ({ h, index, track: app.byId[h.trackId] }))
+    .filter((x) => x.track)
+    .slice(0, 200)
+
+  const clearAll = () => {
+    if (window.confirm('Clear your whole listening history? Replay stats and Top Picks use it.')) {
+      app.clearHistory()
+    }
+  }
+
   return (
     <div className="view history-view">
-      <header className="view-head">
+      <div className="view-head">
         <div>
-          <div className="section-kicker">Your listening</div>
-          <h1>History</h1>
+          <div className="section-kicker">History</div>
+          <h1>What you played</h1>
+          <p className="muted">Newest first. Plays count when you pass half of a song. Saved in this browser only.</p>
         </div>
-        {rows.length > 0 && (
-          <button className="btn ghost" onClick={onClear}>
-            <Icon name="trash" size={18} /> Clear history
-          </button>
-        )}
-      </header>
+        <div className="view-head-actions">
+          {rows.length > 0 && (
+            <button className="btn ghost danger" onClick={clearAll}>
+              <Icon name="trash" size={17} /> Clear history
+            </button>
+          )}
+        </div>
+      </div>
 
       {rows.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-icon">
-            <Icon name="clock" size={26} />
+          <div className="panel-empty-art">
+            <Icon name="clock" size={36} />
           </div>
-          <h2>Nothing played yet</h2>
-          <p>Songs you listen to show up here, newest first.</p>
+          <h3>Nothing played yet</h3>
+          <p className="muted">Start a song and let it run for a few seconds. It will show up here.</p>
+          <button className="btn primary" onClick={() => app.playIds(app.topPicks, 0, 'Top Picks')}>
+            <Icon name="play" size={18} /> Play Top Picks
+          </button>
         </div>
       ) : (
         <div className="history-list">
-          {rows.map((h) => {
-            const t = trackById[h.trackId]
-            if (!t) return null
-            return (
-              <div key={h.id} className="history-row">
-                <button className="history-main" onClick={() => onPlay(t)} title={`Play ${t.title}`}>
-                  <span className="history-cover" style={{ background: t.cover || '#333' }}>
-                    <Icon name="play" size={14} />
-                  </span>
-                  <span className="history-meta">
-                    <span className="history-title">{t.title}</span>
-                    <span className="history-sub">
-                      {artistNameOf(t)} · {t.albumTitle || 'Single'}
-                    </span>
-                  </span>
-                  <span className="history-when">{fmtWhen(h.at)}</span>
-                </button>
-                <button className="icon-btn history-del" onClick={() => onRemove(h.id)} aria-label={`Remove ${t.title} from history`}>
-                  <Icon name="close" size={16} />
-                </button>
-              </div>
-            )
-          })}
+          {rows.map(({ h, index, track }) => (
+            <div className="history-row" key={`${h.at}-${h.trackId}-${index}`}>
+              <button
+                className="history-main"
+                onClick={() => app.playIds([track.id], 0, 'History')}
+                aria-label={`Play ${track.title} again`}
+              >
+                <TrackCover track={track} size={44} />
+                <span className="replay-meta">
+                  <span className="q-title">{track.title}</span>
+                  <span className="q-artist">{artistNameOf(track)}</span>
+                </span>
+              </button>
+              <span className="history-when">{whenLabel(h.at)}</span>
+              <span className="history-len muted small">{formatTime((h.ms || 0) / 1000)}</span>
+              <button className="icon-btn" onClick={() => app.playIds([track.id], 0, 'History')} aria-label={`Play ${track.title}`} title="Play again">
+                <Icon name="play" size={16} />
+              </button>
+              <button
+                className="icon-btn"
+                onClick={() => app.removeHistory(index)}
+                aria-label={`Remove ${track.title} from history`}
+                title="Remove from history"
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -1,0 +1,543 @@
+import { useEffect, useRef, useState } from 'react'
+import Icon from './Icons'
+import IntegrationsPanel from './IntegrationsPanel'
+import { EQ_BANDS, EQ_PRESETS } from '../lib/audio'
+import { formatTime } from '../data/catalog'
+
+const SPEEDS = [0.75, 1, 1.25, 1.5, 2]
+const SLEEP_CHOICES = [5, 15, 30, 45, 60]
+const TABS = [
+  { id: 'sound', label: 'Sound', icon: 'sliders' },
+  { id: 'look', label: 'Look', icon: 'sparkles' },
+  { id: 'connect', label: 'Connect', icon: 'link' },
+  { id: 'data', label: 'Data', icon: 'download' },
+]
+const LAYOUTS = [
+  { id: 'stack', label: 'Studio', hint: 'Cover on the left, controls and lyrics on the right' },
+  { id: 'classic', label: 'Classic', hint: 'One centered column, like a phone player' },
+  { id: 'lyric', label: 'Lyrics', hint: 'Lyrics take the stage, cover steps aside' },
+]
+const BLURS = [
+  { id: 'full', label: 'Full' },
+  { id: 'lite', label: 'Lite' },
+  { id: 'off', label: 'Off' },
+]
+const HOME_SECTIONS = [
+  { id: 'topPicks', label: 'Top Picks' },
+  { id: 'gacha', label: 'Gacha card' },
+  { id: 'mixes', label: 'Mixes' },
+  { id: 'recent', label: 'Recently played' },
+  { id: 'newReleases', label: 'New releases' },
+  { id: 'artists', label: 'Artists' },
+]
+
+function NerdRow({ label, value }) {
+  return (
+    <div className="nerd-row">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  )
+}
+
+function downloadJson(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 2500)
+}
+
+export default function SettingsSheet(p) {
+  const { settings, setSettings } = p
+  const [tab, setTab] = useState('sound')
+  const [nerdTick, setNerdTick] = useState(0)
+  const fileRef = useRef(null)
+
+  useEffect(() => {
+    if (tab !== 'sound') return undefined
+    const id = setInterval(() => setNerdTick((t) => t + 1), 1000)
+    return () => clearInterval(id)
+  }, [tab])
+
+  const setPreset = (name) => {
+    setSettings((s) => ({ ...s, eqPreset: name, eq: EQ_PRESETS[name].slice() }))
+  }
+  const setBand = (idx, value) => {
+    setSettings((s) => ({ ...s, eqPreset: 'Custom', eq: s.eq.map((v, i) => (i === idx ? value : v)) }))
+  }
+  const setCrossfade = (v) => setSettings((s) => ({ ...s, crossfade: v }))
+  const setHomeSection = (id, on) =>
+    setSettings((s) => ({ ...s, homeSections: { ...(s.homeSections || {}), [id]: on } }))
+
+  const homeSections = settings.homeSections || {}
+  const stats = p.engine ? p.engine.getStats() : null
+  const date = new Date().toISOString().slice(0, 10)
+
+  const onImportFile = async (e) => {
+    const file = e.target.files && e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const text = await file.text()
+      const data = JSON.parse(text)
+      if (p.onImportData) p.onImportData(data)
+    } catch (err) {
+      p.notify('Could not read that file. Pick a Zoitify JSON backup.')
+    }
+  }
+
+  return (
+    <div className="overlay" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && p.onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label="Settings">
+        <header className="sheet-head">
+          <h2>Settings</h2>
+          <button className="icon-btn" onClick={p.onClose} aria-label="Close settings">
+            <Icon name="close" size={22} />
+          </button>
+        </header>
+
+        <div className="sheet-tabs" role="tablist" aria-label="Settings sections">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`chip sheet-tab ${tab === t.id ? 'active' : ''}`}
+              onClick={() => setTab(t.id)}
+            >
+              <Icon name={t.icon} size={15} /> {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="sheet-body">
+          {tab === 'sound' && (
+            <>
+              <div className="adfree-banner">
+                <div className="adfree-icon">
+                  <Icon name="bolt" size={18} />
+                </div>
+                <div>
+                  <strong>Ad-free by design</strong>
+                  <p>No ads, no account and no subscription. Nothing here is locked or needs an upgrade.</p>
+                </div>
+              </div>
+
+              <section className="sheet-section">
+                <h3>Playback</h3>
+
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>Crossfade</strong>
+                    <span>Fade the end of a track into the start of the next one.</span>
+                  </div>
+                  <div className="setting-control">
+                    <span className="setting-value">{Number(settings.crossfade).toFixed(1)}s</span>
+                    <input
+                      className="range"
+                      type="range"
+                      min="0"
+                      max="12"
+                      step="0.5"
+                      value={settings.crossfade}
+                      style={{ '--p': `${(settings.crossfade / 12) * 100}%` }}
+                      onChange={(e) => setCrossfade(Number(e.target.value))}
+                      aria-label="Crossfade seconds"
+                    />
+                  </div>
+                </div>
+
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>Automix</strong>
+                    <span>Cut the bass while a track fades out, like a DJ handing over to the next song. Works with crossfade.</span>
+                  </div>
+                  <div className="chip-row">
+                    <button
+                      className={`chip ${settings.automix ? 'active' : ''}`}
+                      onClick={() => setSettings((s) => ({ ...s, automix: !s.automix }))}
+                      aria-pressed={!!settings.automix}
+                    >
+                      {settings.automix ? 'Automix on' : 'Automix off'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>Playback speed</strong>
+                    <span>“Lock pitch” keeps voices natural. Turn it off for a nightcore-style effect.</span>
+                  </div>
+                  <div className="chip-row">
+                    {SPEEDS.map((sp) => (
+                      <button
+                        key={sp}
+                        className={`chip ${settings.speed === sp ? 'active' : ''}`}
+                        onClick={() => setSettings((s) => ({ ...s, speed: sp }))}
+                        aria-pressed={settings.speed === sp}
+                      >
+                        {sp}x
+                      </button>
+                    ))}
+                    <button
+                      className={`chip ${settings.pitchLock !== false ? 'active' : ''}`}
+                      onClick={() => setSettings((s) => ({ ...s, pitchLock: !(s.pitchLock !== false) }))}
+                      aria-pressed={settings.pitchLock !== false}
+                      title="Keep the original pitch when the speed changes"
+                    >
+                      Lock pitch {settings.pitchLock !== false ? 'on' : 'off'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>Sleep timer</strong>
+                    <span>Fade the music out and pause playback after a set time.</span>
+                  </div>
+                  <div className="chip-row">
+                    {SLEEP_CHOICES.map((m) => (
+                      <button key={m} className="chip" onClick={() => p.onSetSleep(m)}>
+                        {m} min
+                      </button>
+                    ))}
+                    {p.sleepRemaining != null ? (
+                      <button className="chip active" onClick={() => p.onSetSleep(null)} title="Cancel sleep timer">
+                        <Icon name="timer" size={14} /> {formatTime(p.sleepRemaining)} · Cancel
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </section>
+
+              <section className="sheet-section">
+                <div className="section-head-row">
+                  <h3>Equalizer</h3>
+                  <span className="muted small">{settings.eqPreset}</span>
+                </div>
+                <div className="chip-row eq-presets">
+                  {Object.keys(EQ_PRESETS).map((name) => (
+                    <button
+                      key={name}
+                      className={`chip ${settings.eqPreset === name ? 'active' : ''}`}
+                      onClick={() => setPreset(name)}
+                      aria-pressed={settings.eqPreset === name}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <div className="eq-box">
+                  {EQ_BANDS.map((b, i) => (
+                    <div className="eq-band" key={b.label}>
+                      <span className="eq-val">{settings.eq[i] > 0 ? `+${settings.eq[i]}` : settings.eq[i]} dB</span>
+                      <input
+                        className="eq-slider"
+                        type="range"
+                        min="-12"
+                        max="12"
+                        step="1"
+                        value={settings.eq[i]}
+                        onChange={(e) => setBand(i, Number(e.target.value))}
+                        aria-label={`Equalizer ${b.label} hertz`}
+                      />
+                      <span className="eq-label">{b.label}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="eq-foot">
+                  <span className="muted small">Bands: 60 Hz to 10 kHz. Changes apply live.</span>
+                  <button className="btn ghost small" onClick={() => setPreset('Flat')}>
+                    Reset
+                  </button>
+                </div>
+              </section>
+
+              <section className="sheet-section">
+                <h3>Audio Lab</h3>
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>Bass boost</strong>
+                    <span>Extra low shelf under the equalizer. Adds body, not mud.</span>
+                  </div>
+                  <div className="setting-control">
+                    <span className="setting-value">+{Number(settings.bassBoost || 0).toFixed(0)} dB</span>
+                    <input
+                      className="range"
+                      type="range"
+                      min="0"
+                      max="12"
+                      step="1"
+                      value={settings.bassBoost || 0}
+                      style={{ '--p': `${((settings.bassBoost || 0) / 12) * 100}%` }}
+                      onChange={(e) => setSettings((s) => ({ ...s, bassBoost: Number(e.target.value) }))}
+                      aria-label="Bass boost"
+                    />
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>Room reverb</strong>
+                    <span>Soft room tail mixed under the dry sound. Zero turns it off.</span>
+                  </div>
+                  <div className="setting-control">
+                    <span className="setting-value">{Math.round((settings.reverb || 0) * 100)}%</span>
+                    <input
+                      className="range"
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={settings.reverb || 0}
+                      style={{ '--p': `${(settings.reverb || 0) * 100}%` }}
+                      onChange={(e) => setSettings((s) => ({ ...s, reverb: Number(e.target.value) }))}
+                      aria-label="Room reverb"
+                    />
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>Left / right balance</strong>
+                    <span>Shift the sound toward one side.</span>
+                  </div>
+                  <div className="setting-control">
+                    <span className="setting-value">
+                      {settings.balance > 0 ? `R ${Math.round(settings.balance * 100)}` : settings.balance < 0 ? `L ${Math.round(-settings.balance * 100)}` : 'Center'}
+                    </span>
+                    <input
+                      className="range"
+                      type="range"
+                      min="-1"
+                      max="1"
+                      step="0.05"
+                      value={settings.balance || 0}
+                      style={{ '--p': `${((settings.balance || 0) + 1) * 50}%` }}
+                      onChange={(e) => setSettings((s) => ({ ...s, balance: Number(e.target.value) }))}
+                      aria-label="Stereo balance"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className="sheet-section">
+                <div className="section-head-row">
+                  <h3>Stats for nerds</h3>
+                  <span className="muted small">live</span>
+                </div>
+                {stats ? (
+                  <div className="nerd-grid" key={nerdTick}>
+                    <NerdRow label="Source" value={stats.format} />
+                    <NerdRow label="Audio graph" value={stats.webAudio ? `Web Audio · ${stats.ctxState}` : 'plain audio element'} />
+                    <NerdRow label="Sample rate" value={stats.sampleRate ? `${stats.sampleRate} Hz` : 'n/a'} />
+                    <NerdRow label="Output latency" value={stats.outputLatency != null ? `${stats.outputLatency.toFixed(1)} ms` : 'n/a'} />
+                    <NerdRow label="Buffer ahead" value={`${stats.bufferAhead.toFixed(1)} s`} />
+                    <NerdRow label="Playback rate" value={`${stats.rate.toFixed(2)}x · pitch ${stats.pitchLock ? 'locked' : 'free'}`} />
+                    <NerdRow label="Audio Lab" value={`reverb ${Math.round(stats.reverb * 100)}% · bass +${stats.bassBoost} dB · pan ${stats.balance.toFixed(2)}`} />
+                    <NerdRow label="Volume" value={`${Math.round(stats.volume * 100)}%`} />
+                  </div>
+                ) : (
+                  <p className="muted small">Play a track to see live values.</p>
+                )}
+              </section>
+            </>
+          )}
+
+          {tab === 'look' && (
+            <>
+              <section className="sheet-section">
+                <h3>Full player style</h3>
+                <p className="muted small">Pick how the full-screen player looks on wide screens.</p>
+                <div className="style-grid">
+                  {LAYOUTS.map((l) => (
+                    <button
+                      key={l.id}
+                      className={`style-card ${(settings.playerLayout || 'stack') === l.id ? 'active' : ''}`}
+                      onClick={() => setSettings((s) => ({ ...s, playerLayout: l.id }))}
+                      aria-pressed={(settings.playerLayout || 'stack') === l.id}
+                    >
+                      <span className={`style-preview ${l.id}`} aria-hidden="true">
+                        <i />
+                        <i />
+                      </span>
+                      <strong>{l.label}</strong>
+                      <span>{l.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="sheet-section">
+                <h3>Glass and blur</h3>
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>Blur on the full player panel</strong>
+                    <span>Lite and Off help on slower phones and laptops.</span>
+                  </div>
+                  <div className="chip-row">
+                    {BLURS.map((b) => (
+                      <button
+                        key={b.id}
+                        className={`chip ${(settings.blur || 'full') === b.id ? 'active' : ''}`}
+                        onClick={() => setSettings((s) => ({ ...s, blur: b.id }))}
+                        aria-pressed={(settings.blur || 'full') === b.id}
+                      >
+                        {b.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </section>
+
+              <section className="sheet-section">
+                <h3>Lyrics</h3>
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>Word-by-word highlight</strong>
+                    <span>Light up each word of the current line as it plays.</span>
+                  </div>
+                  <div className="chip-row">
+                    <button
+                      className={`chip ${settings.wordLyrics !== false ? 'active' : ''}`}
+                      onClick={() => setSettings((s) => ({ ...s, wordLyrics: !(s.wordLyrics !== false) }))}
+                      aria-pressed={settings.wordLyrics !== false}
+                    >
+                      {settings.wordLyrics !== false ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <div className="setting-label">
+                    <strong>Lyrics timing offset</strong>
+                    <span>Positive values show the words sooner. Negative holds them back.</span>
+                  </div>
+                  <div className="setting-control">
+                    <span className="setting-value">
+                      {(settings.lyricOffset || 0) > 0 ? '+' : ''}
+                      {Number(settings.lyricOffset || 0)} ms
+                    </span>
+                    <input
+                      className="range"
+                      type="range"
+                      min="-1000"
+                      max="1000"
+                      step="50"
+                      value={settings.lyricOffset || 0}
+                      style={{ '--p': `${(((settings.lyricOffset || 0) + 1000) / 2000) * 100}%` }}
+                      onChange={(e) => setSettings((s) => ({ ...s, lyricOffset: Number(e.target.value) }))}
+                      aria-label="Lyrics timing offset in milliseconds"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className="sheet-section">
+                <h3>Home sections</h3>
+                <p className="muted small">Hide the shelves you never open. The rest of the app stays the same.</p>
+                <div className="chip-row">
+                  {HOME_SECTIONS.map((sec) => {
+                    const on = homeSections[sec.id] !== false
+                    return (
+                      <button
+                        key={sec.id}
+                        className={`chip ${on ? 'active' : ''}`}
+                        onClick={() => setHomeSection(sec.id, !on)}
+                        aria-pressed={on}
+                      >
+                        {sec.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+            </>
+          )}
+
+          {tab === 'connect' && (
+            <IntegrationsPanel
+              integrations={p.integrations}
+              setIntegrations={p.setIntegrations}
+              presenceState={p.presenceState}
+              notify={p.notify}
+              onExportListens={p.onExportListens}
+            />
+          )}
+
+          {tab === 'data' && (
+            <>
+              <section className="sheet-section">
+                <h3>Backup and restore</h3>
+                <p className="muted small">
+                  Your likes, playlists, history, downloads list and settings live only in this browser. Export them as
+                  one JSON file to move to another browser or keep a copy. Sign-in keys and tokens are never put in a
+                  backup.
+                </p>
+                <div className="int-actions">
+                  <button
+                    className="btn primary"
+                    onClick={() => {
+                      downloadJson(`zoitify-backup-${date}.json`, p.exportData)
+                      p.notify('Backup downloaded')
+                    }}
+                  >
+                    <Icon name="download" size={17} /> Export backup
+                  </button>
+                  <button className="btn ghost" onClick={() => fileRef.current && fileRef.current.click()}>
+                    <Icon name="upload" size={17} /> Import backup
+                  </button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="application/json,.json"
+                    hidden
+                    onChange={onImportFile}
+                    aria-label="Import a Zoitify backup file"
+                  />
+                </div>
+              </section>
+
+              <section className="sheet-section">
+                <h3>Offline downloads</h3>
+                <p className="muted small">
+                  Tracks you download are saved in this browser’s cache and play without a network connection. They
+                  never leave your device.
+                </p>
+                <div className="int-actions">
+                  <span className="pill">
+                    <Icon name="download" size={14} /> {p.downloadedCount || 0}{' '}
+                    {p.downloadedCount === 1 ? 'track' : 'tracks'} downloaded
+                  </span>
+                  {p.downloadedCount > 0 && (
+                    <button className="btn ghost small danger" onClick={p.onClearDownloads}>
+                      <Icon name="trash" size={15} /> Remove all downloads
+                    </button>
+                  )}
+                </div>
+              </section>
+
+              <section className="sheet-section">
+                <h3>About Zoitify</h3>
+                <p className="muted small about-text">
+                  Zoitify is an ad-free music player built as a web app. It has BitChord and Mochy-style features:
+                  crossfade and Automix, equalizer and Audio Lab, word-synced lyrics with an offset, sleep timer,
+                  Discord Rich Presence, Last.fm and ListenBrainz scrobbling with an offline queue, Replay stats and
+                  history, Top Picks and a gacha pick, player styles, home section control, local files and offline
+                  downloads.
+                </p>
+                <p className="muted small about-text">
+                  The catalog is original demo music made for this project (see <code>scripts/synth.py</code>). Zoitify
+                  does not stream Spotify or YouTube Music, and it is not connected to or endorsed by Spotify, YouTube,
+                  BitChord or Mochy. Local files last until the page reloads. Everything else is saved in this browser.
+                </p>
+              </section>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
