@@ -19,6 +19,7 @@ import {
   clearDownloads as clearOfflineCache,
 } from './lib/offline'
 import { UiContext } from './lib/uiContext'
+import { resolvePlayable } from './lib/sources'
 import { loadAddons, saveAddons, enabledAddonTracks, installAddon as addAddonTo } from './lib/addons'
 import {
   connectDiscordRpc,
@@ -328,6 +329,27 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', settings.theme || 'midnight')
   }, [settings.theme])
 
+  // Optional accent colour override (works with every theme).
+  useEffect(() => {
+    const root = document.documentElement
+    if (settings.accent) {
+      root.style.setProperty('--accent', settings.accent)
+      root.style.setProperty('--accent-ink', '#0a0a0c')
+    } else {
+      root.style.removeProperty('--accent')
+      root.style.removeProperty('--accent-ink')
+    }
+  }, [settings.accent])
+
+  // Dynamic Artwork theme: the background follows the current album colour.
+  useEffect(() => {
+    if (settings.theme !== 'dynamic') return
+    const root = document.documentElement
+    const album = currentTrack ? albumOf(currentTrack) : null
+    root.style.setProperty('--dyn-a', (album && album.color) || '#7c5cff')
+    root.style.setProperty('--dyn-b', '#0b0b12')
+  }, [settings.theme, currentId, currentTrack])
+
   // Spotify login redirect on the web: ?code=...&state=... lands back on this page.
   useEffect(() => {
     const url = window.location.href
@@ -560,10 +582,43 @@ export default function App() {
   const pushListenRef = useRef(pushListen)
   pushListenRef.current = pushListen
 
-  const playableSrc = useCallback(
-    async (t) => (t && (t.isLocal || t.isAddon) ? t.src : resolveSrc(t)),
-    [],
-  )
+  // Resolve a track through the source manager (local, InnerTubeX, add-on, catalog).
+  // The result also tells the engine the real source name, headers and quality
+  // for the native Media3 player and the "actual quality" display.
+  const playableSrc = useCallback(async (t) => {
+    if (!t) return ''
+    const engine = engineRef.current
+    let info
+    try {
+      info = await resolvePlayable(t)
+    } catch (e) {
+      info = {
+        url: t.isLocal || t.isAddon ? t.src : await resolveSrc(t),
+        headers: {},
+        source: t.isLocal ? 'Local file' : t.isAddon ? 'Add-on' : 'Bundled catalog',
+        quality: null,
+      }
+    }
+    const album = albumOf(t)
+    const coverBase = (album && album.cover) || t.cover || '/icon.svg'
+    let artwork = ''
+    try {
+      artwork = new URL(coverBase, window.location.origin).href
+    } catch (e) {
+      artwork = ''
+    }
+    engine.setStreamInfo({
+      ...info,
+      meta: {
+        id: t.id,
+        title: t.title,
+        artist: artistNameOf(t),
+        album: album ? album.title : t.album || '',
+        artwork,
+      },
+    })
+    return info.url
+  }, [])
 
   const startQueue = useCallback(
     async (ids, index = 0, label) => {
@@ -743,6 +798,8 @@ export default function App() {
   })
 
   useEffect(() => {
+    // On Android the Media3 MediaSessionService owns the notification and lock screen.
+    if (engineRef.current.native) return undefined
     bindLockScreen({
       play: () => actionsRef.current.play && actionsRef.current.play(),
       pause: () => actionsRef.current.pause && actionsRef.current.pause(),
@@ -755,6 +812,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    if (engineRef.current.native) return
     if (!currentTrack) {
       updateLockPlayback(false, false)
       return
@@ -776,16 +834,24 @@ export default function App() {
   }, [currentId, currentTrack])
 
   useEffect(() => {
+    if (engineRef.current.native) return
     updateLockPlayback(isPlaying, !!currentTrack)
   }, [isPlaying, currentId, currentTrack])
 
   const wholeSecond = Math.floor(currentTime)
   useEffect(() => {
+    if (engineRef.current.native) return
     if (!currentTrack) return
     const dur = duration || currentTrack.duration || 0
     updateLockPosition(wholeSecond, dur, settings.speed || 1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wholeSecond, duration, currentId, settings.speed])
+
+  // Latest next/prev handlers for the native media session callbacks.
+  const nextRef = useRef(() => {})
+  const prevRef = useRef(() => {})
+  nextRef.current = handleNext
+  prevRef.current = handlePrev
 
   const handleEnded = () => {
     const engine = engineRef.current
@@ -867,6 +933,9 @@ export default function App() {
       setIsPlaying(false)
       notify('Could not play this track')
     }
+    // Notification / lock screen / headset next & previous (native Media3 session).
+    engine.onNext = () => nextRef.current()
+    engine.onPrev = () => prevRef.current()
     return () => {
       engine.pause()
     }

@@ -2,13 +2,22 @@
 
 An ad-free **Android** music player with BitChord and Mochy-style features. No ads, no subscription, no telemetry. Your data stays on your device. The same code also runs in a browser for development.
 
-[**Download Zoitify 3.0.0 APK**](https://github.com/Auragotrukia/zoitify/releases/tag/v3.0.0)
+[**Download Zoitify 3.1.0 APK**](https://github.com/Auragotrukia/zoitify/releases/tag/v3.1.0)
 
 ![Zoitify with the Liquid Glass theme playing an add-on track](docs/screenshots/addons-player.png)
 
 > Zoitify is an independent project. It is not connected to or endorsed by Spotify, YouTube, BitChord or Mochy. The built-in catalog is original demo music made for this project. Spotify's public API does not let other apps send listens into an account, so scrobbling goes to Last.fm and ListenBrainz instead.
 
-## What is new in 3.0.0 (Android)
+## What is new in 3.1.0 (Android)
+
+- **Native Kotlin playback engine**: Media3 / ExoPlayer with a MediaSessionService foreground service. Android streams now play in the native player with background playback, notification and lock-screen controls, headset/Bluetooth buttons, gapless options, speed/pitch control, skip silence and an Android equalizer + bass boost. (The UI is still the existing React + Capacitor app; it was not rewritten in Jetpack Compose.)
+- **InnerTubeX** (`MetrolistGroup/innertubex`, GPL-3.0) integrated as a Kotlin library: YouTube Music search and stream resolution (PO tokens, client fallback). Used by the YouTube Music view and the source manager.
+- **Source manager** (`src/lib/sources.js`): ordered providers, retry with the next provider, matching/dedupe helpers, and a true source + audio-quality display in the full player and Stats for nerds.
+- **Add-on API v2**: version information, compatibility checks (`apiVersion`, `minAppVersion`), capabilities and permissions fields, update links with user-confirmed updates, and a documented interface in [docs/ADDONS.md](docs/ADDONS.md). Add-ons stay declarative JSON: no downloaded code runs in the app.
+- **More themes**: **Frost**, **Classic Dark**, **Minimal**, **Light** and **Dynamic Artwork** (background follows the album colour), plus an **accent colour** override for any theme.
+- See [docs/SOURCES.md](docs/SOURCES.md) for the source layer, InnerTubeX details and the LegacyX status.
+
+## What was new in 3.0.0 (Android)
 
 - **Android app** built with Capacitor 9 (`app.zoitify.music`), with APKs for arm64, arm32 and universal.
 - **New app logo** (the green wave play mark) as the launcher icon, adaptive icon, splash screen and in-app brand.
@@ -21,17 +30,17 @@ An ad-free **Android** music player with BitChord and Mochy-style features. No a
 
 ## Download and install
 
-Get the APKs from the [v3.0.0 release](https://github.com/Auragotrukia/zoitify/releases/tag/v3.0.0):
+Get the APKs from the [v3.1.0 release](https://github.com/Auragotrukia/zoitify/releases/tag/v3.1.0):
 
 | File | Use |
 | --- | --- |
-| `Zoitify-3.0.0-arm64-v8a.apk` | Most phones (64-bit ARM) |
-| `Zoitify-3.0.0-armeabi-v7a.apk` | Older 32-bit ARM phones |
-| `Zoitify-3.0.0-universal.apk` | Any ARM phone, if you are not sure |
+| `Zoitify-3.1.0-arm64-v8a.apk` | Most phones (64-bit ARM) |
+| `Zoitify-3.1.0-armeabi-v7a.apk` | Older 32-bit ARM phones |
+| `Zoitify-3.1.0-universal.apk` | Any ARM phone, if you are not sure |
 
 The app needs **Android 8.0 (API 26) or newer**. It is signed with a self-signed release key (bundled in `android/` so the same key can sign updates); Android will ask you to allow installs from your browser or file manager the first time.
 
-The three APKs are byte-identical: the app is Java + WebView code and contains no native C/C++ libraries, so every APK works on both 64-bit and 32-bit ARM. The ABI splits are kept so the file names match what you asked for.
+The app has no ABI-specific native C/C++ libraries (Kotlin and Media3 are JVM bytecode), so all three APKs contain the same code and each runs on both 64-bit and 32-bit ARM. The ABI splits are kept so the file names match what you asked for.
 
 ## Features
 
@@ -137,11 +146,13 @@ An add-on is a small JSON manifest with playable stream links:
 }
 ```
 
-Install one in **Settings -> Add-ons** by pasting JSON, pasting a link to a JSON file, or pressing **Add sample add-on** (installs "Archive Gems", two songs from the Internet Archive). Enabled add-ons appear in the **Add-ons** page and in Search. Stream servers must allow cross-origin playback (CORS), because tracks play through the equalizer graph. An add-on can hold up to 500 tracks.
+Install one in **Settings -> Add-ons** by pasting JSON, pasting a link to a JSON file, or pressing **Add sample add-on** (installs "Archive Gems", two songs from the Internet Archive). Enabled add-ons appear in the **Add-ons** page and in Search. On Android add-on streams play through Media3, so the stream server does not need CORS headers there; in the browser they play through the equalizer graph and need CORS. An add-on can hold up to 500 tracks.
+
+Add-on API v2 adds `apiVersion`, `minAppVersion`, `capabilities`, `permissions`, `homepage` and `updateUrl`. Updates are only installed after you confirm them. The full interface, compatibility rules and security model are in [docs/ADDONS.md](docs/ADDONS.md).
 
 ## Lock screen player
 
-On Android, Zoitify uses a native media session (`@capgo/capacitor-media-session`). When a track plays, a foreground media service shows a notification with cover art, title, artist, play/pause, previous/next, seek and live progress. The same session answers the lock screen, headphone buttons, Bluetooth controls and Android's media output switcher. On the web, the browser Media Session API is used when available.
+On Android, remote and bundled streams play in the Kotlin Media3/ExoPlayer service (`PlaybackService`, a Media3 `MediaSessionService`). Its MediaSession drives the notification, lock screen, headphone and Bluetooth buttons and Android's media output switcher. Next/previous in the notification ask the app to change queue entry (the queue, shuffle and repeat logic stays in one place). Local imported files and offline `blob:` copies still use WebView audio; on the web the app uses the HTML audio element and the browser Media Session API.
 
 ## Android build from source
 
@@ -161,12 +172,14 @@ cd android && ./gradlew assembleRelease  # needs ANDROID_HOME / local.properties
 
 Outputs in `android/app/build/outputs/apk/release/`: `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk` and `app-universal-release.apk`.
 
-- Package: `app.zoitify.music`, version 3.0.0 (versionCode 3), minSdk 26, targetSdk 37.
+- Package: `app.zoitify.music`, version 3.1.0 (versionCode 4), minSdk 26, targetSdk 37.
+- Native libraries: Media3 1.9.5 (ExoPlayer + session), InnerTubeX (JitPack build of `MetrolistGroup/innertubex` commit `9470423464`, GPL-3.0), Ktor 3.6.2. Gradle adds `https://jitpack.io` for InnerTubeX.
 - Signing key: `android/zoitify-release.keystore` with `android/keystore.properties` (alias `zoitify`, store/key password `zoitify123`). It is a self-signed app key bundled so releases can be updated in place; do not reuse it for anything else.
 - Signing certificate SHA-1: `147879498d93486d6a0a9e9705bf2eadcf7443a2`
 - Signing certificate SHA-256: `3a85a6755b0dd02583d138e5e88919af87524f2cca036673fbcbd21ffce8fe7d`
 - Icons: `node scripts/make-icons.mjs` (renders `public/icon.svg` into mipmaps and web icons); splash screens: `node scripts/make-splash.mjs`.
-- The release build keeps R8 (`minifyEnabled true`) with Capacitor's default keep rules.
+- The release build ships unminified (`minifyEnabled false`): Media3, Ktor and kotlinx.serialization need keep rules that are easy to get wrong, and the app is small.
+- Kotlin is compiled with the compiler built into AGP 9.4.1 (Kotlin 2.2) using `-Xskip-metadata-version-check`, because InnerTubeX and Ktor are built with newer Kotlin versions (2.4/2.5) and are JVM-compatible.
 
 ## Run it in a browser (development)
 
@@ -183,6 +196,7 @@ Audio files: 12 original instrumental tracks (4 albums, 3 songs each) synthesize
 
 ```
 android/                     Capacitor Android project (app.zoitify.music)
+android/app/src/main/java/app/zoitify/music/playback/   Kotlin: PlaybackService (Media3), ZoitifyNativePlugin, InnerTubeSource (InnerTubeX), PlaybackBridge
 bridge/presence-bridge.mjs   Discord Rich Presence bridge for the desktop app (Node, no dependencies)
 public/                      logo icons, manifest, service worker, covers, generated music
 scripts/synth.py             original demo track generator (numpy + ffmpeg)
@@ -191,7 +205,9 @@ scripts/make-splash.mjs      renders the dark splash screens
 scripts/fake-discord-ipc.mjs test helper: fakes the Discord IPC socket without Discord
 src/App.jsx                  app state, playback core, queue, listening, presence and media session glue
 src/styles.css, src/zoitify.css, src/themes.css   base styles and the six themes
-src/lib/audio.js             Web Audio graph: EQ, bass boost, reverb, balance, fades, Automix
+src/lib/audio.js             audio engine: native Media3 backend on Android, Web Audio graph (EQ, bass boost, reverb, balance, fades, Automix) on the web
+src/lib/nativePlayer.js      Capacitor bridge to the Kotlin playback + InnerTubeX methods
+src/lib/sources.js           source manager: ordered providers, retry, matching/dedupe, quality labels
 src/lib/discordRpc.js        token-based Discord gateway client (BitChord-style) + activity builder
 src/lib/mediaSession.js      lock screen / notification player bridge
 src/lib/addons.js            add-on manifests, validation and track mapping
@@ -204,15 +220,19 @@ src/lib/offline.js           offline downloads via Cache Storage
 src/lib/listens.js           listen threshold, Replay stats, Top Picks
 src/lib/md5.js               MD5 for Last.fm request signatures
 src/components/              views, panels and player components
-docs/screenshots/            screenshots of the 3.0.0 app
+docs/screenshots/            screenshots (add-ons player, connect, themes, light theme)
+docs/ADDONS.md               add-on interface (API v2), compatibility and security model
+docs/SOURCES.md              playback architecture, source manager, InnerTubeX, LegacyX status
 ```
 
 ## Known limits
 
 - Discord token mode is unofficial and can stop working if Discord changes its gateway or restricts the account.
 - Spotify in-app playback needs Premium and a DRM-capable browser; in the Android app tracks open in Spotify.
-- YouTube Music in-app streaming is best-effort; the fallback opens the official app.
-- Zoitify was built and verified in a Linux cloud environment (web build, browser tests, APK build and APK inspection). It was not installed on a physical Android phone or emulator, and real Discord, Spotify and YouTube Music accounts were not used for testing.
+- YouTube Music in-app streaming is best-effort; the fallback opens the official app. InnerTubeX resolves the stream on Android, but YouTube can still refuse a stream for some tracks.
+- Not done in 3.1.0: a native Kotlin/Jetpack Compose UI rewrite (the UI is still React in Capacitor), Android Auto browsing, home-screen widgets, native crossfade/reverb/balance (those stay web-only; native has EQ, bass boost, speed/pitch, skip silence), and offline local playback through Media3 (local files and offline copies use WebView audio).
+- LegacyX could not be identified or verified (see [docs/SOURCES.md](docs/SOURCES.md)); no adapter was written for it.
+- Zoitify was built and verified in a Linux cloud environment (web build, browser tests, Kotlin compile, APK build and APK inspection). The 3.1.0 APK was not installed on a physical Android phone or emulator, so native playback, the Media3 notification/lock screen, InnerTubeX stream resolution and the equalizer were not exercised at runtime; real Discord, Spotify and YouTube Music accounts were not used for testing.
 
 ## License
 

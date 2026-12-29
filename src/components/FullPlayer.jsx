@@ -77,6 +77,7 @@ export default function FullPlayer(p) {
   const dur = p.duration || (track && track.duration) || 0
   const cur = Math.min(p.currentTime || 0, dur || 0)
   const pct = dur ? (cur / dur) * 100 : 0
+  const stats = (p.engine && p.engine.getStats && p.engine.getStats()) || null
 
   const shareLyrics = async () => {
     if (!track) return
@@ -161,6 +162,23 @@ export default function FullPlayer(p) {
                   )}
                   {album ? <span className="fp-album"> · {album.title}</span> : null}
                 </div>
+                {stats && (stats.source || stats.format) ? (
+                  <div className="fp-quality" title="Source and audio quality of the playing stream">
+                    <span>{stats.engine === 'Media3 / ExoPlayer' ? 'Media3' : 'Web'}</span>
+                    {stats.source ? (
+                      <>
+                        <span>·</span>
+                        <b>{stats.source}</b>
+                      </>
+                    ) : null}
+                    {stats.format ? (
+                      <>
+                        <span>·</span>
+                        <span>{stats.format}</span>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
               <div className="fp-title-actions">
                 <button

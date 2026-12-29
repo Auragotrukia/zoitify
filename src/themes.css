@@ -206,6 +206,282 @@
   backdrop-filter: blur(10px);
 }
 
+/* ------------------------------------------------ Frost */
+[data-theme='frost'] {
+  --bg: #0a1724;
+  --panel: rgba(214, 235, 255, 0.1);
+  --panel-2: rgba(214, 235, 255, 0.15);
+  --panel-3: rgba(214, 235, 255, 0.2);
+  --line: rgba(200, 230, 255, 0.24);
+  --text: #f2f8ff;
+  --muted: #b7cde2;
+  --accent: #7fc8ff;
+  --accent-ink: #04121f;
+  --radius: 18px;
+}
+[data-theme='frost'] .app {
+  background:
+    radial-gradient(1000px 600px at 15% -10%, rgba(160, 214, 255, 0.34), transparent 60%),
+    radial-gradient(820px 520px at 90% 8%, rgba(205, 238, 255, 0.22), transparent 60%),
+    linear-gradient(160deg, #0a1826 0%, #10263a 52%, #0a1a26 100%);
+  background-attachment: fixed;
+}
+[data-theme='frost'] .sidebar,
+[data-theme='frost'] .panel,
+[data-theme='frost'] .topbar,
+[data-theme='frost'] .player,
+[data-theme='frost'] .sheet,
+[data-theme='frost'] .fullplayer .fp-panel,
+[data-theme='frost'] .int-card,
+[data-theme='frost'] .nerd-grid,
+[data-theme='frost'] .eq-box {
+  background: linear-gradient(180deg, rgba(232, 244, 255, 0.16), rgba(220, 238, 255, 0.05));
+  border: 1px solid rgba(220, 240, 255, 0.28);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  backdrop-filter: blur(18px) saturate(120%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 10px 30px rgba(2, 10, 22, 0.28);
+}
+[data-theme='frost'] .card {
+  background: linear-gradient(180deg, rgba(232, 244, 255, 0.13), rgba(220, 238, 255, 0.04));
+  border: 1px solid rgba(220, 240, 255, 0.22);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  backdrop-filter: blur(12px) saturate(120%);
+}
+[data-theme='frost'] .chip,
+[data-theme='frost'] .pill {
+  background: rgba(225, 242, 255, 0.12);
+  border: 1px solid rgba(220, 240, 255, 0.24);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+[data-theme='frost'] .chip.active,
+[data-theme='frost'] .chip[aria-pressed='true'] {
+  background: linear-gradient(180deg, #cdeaff, #8fd0ff);
+  color: #06192b;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+[data-theme='frost'] .btn.primary {
+  background: linear-gradient(180deg, #cdeaff, #8fd0ff);
+  color: #06192b;
+}
+[data-theme='frost'] .topbar {
+  border-radius: 99px;
+}
+[data-theme='frost'] .mobile-nav {
+  background: linear-gradient(180deg, rgba(232, 244, 255, 0.18), rgba(220, 238, 255, 0.07));
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  backdrop-filter: blur(20px) saturate(130%);
+  border-top: 1px solid rgba(220, 240, 255, 0.24);
+}
+
+/* ------------------------------------------------ Classic Dark */
+[data-theme='classic'] {
+  --bg: #111113;
+  --panel: #18181b;
+  --panel-2: #202024;
+  --panel-3: #2a2a30;
+  --line: rgba(255, 255, 255, 0.1);
+  --text: #f4f4f5;
+  --muted: #a1a1aa;
+  --accent: #fa2d48;
+  --accent-ink: #ffffff;
+}
+[data-theme='classic'] .app {
+  background: var(--bg);
+}
+[data-theme='classic'] .btn.primary,
+[data-theme='classic'] .play-btn,
+[data-theme='classic'] .play-btn.round,
+[data-theme='classic'] .play-btn.xl,
+[data-theme='classic'] .play-btn.small {
+  color: #ffffff;
+}
+
+/* ------------------------------------------------ Minimal */
+[data-theme='minimal'] {
+  --bg: #0d0d0d;
+  --panel: #141414;
+  --panel-2: #1b1b1b;
+  --panel-3: #232323;
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #ececec;
+  --muted: #9a9a9a;
+  --accent: #ffffff;
+  --accent-ink: #0b0b0b;
+  --radius: 10px;
+}
+[data-theme='minimal'] .app {
+  background: var(--bg);
+}
+[data-theme='minimal'] .sidebar,
+[data-theme='minimal'] .panel,
+[data-theme='minimal'] .topbar,
+[data-theme='minimal'] .player,
+[data-theme='minimal'] .sheet,
+[data-theme='minimal'] .card,
+[data-theme='minimal'] .hero,
+[data-theme='minimal'] .fullplayer .fp-panel {
+  box-shadow: none;
+  background-image: none;
+}
+
+/* ------------------------------------------------ Light */
+[data-theme='light'] {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --panel-2: #eef0f4;
+  --panel-3: #e3e6ec;
+  --line: rgba(15, 23, 42, 0.12);
+  --text: #111318;
+  --muted: #5b6472;
+  --accent: #157a52;
+  --accent-ink: #ffffff;
+  color-scheme: light;
+}
+[data-theme='light'] .app {
+  background: linear-gradient(180deg, #ffffff 0%, #eef1f5 100%);
+  color: var(--text);
+}
+[data-theme='light'] .sidebar,
+[data-theme='light'] .panel,
+[data-theme='light'] .topbar,
+[data-theme='light'] .player,
+[data-theme='light'] .sheet,
+[data-theme='light'] .card,
+[data-theme='light'] .hero,
+[data-theme='light'] .full-player,
+[data-theme='light'] .fullplayer .fp-panel,
+[data-theme='light'] .rightpanel,
+[data-theme='light'] .int-card,
+[data-theme='light'] .nerd-grid,
+[data-theme='light'] .eq-box,
+[data-theme='light'] .modal,
+[data-theme='light'] .theme-card,
+[data-theme='light'] .style-card {
+  background-color: var(--panel);
+  color: var(--text);
+}
+[data-theme='light'] .chip,
+[data-theme='light'] .pill,
+[data-theme='light'] .btn.ghost,
+[data-theme='light'] .icon-btn,
+[data-theme='light'] .side-item {
+  color: var(--text);
+}
+[data-theme='light'] .side-item.active,
+[data-theme='light'] .chip.active,
+[data-theme='light'] .pill.active {
+  background: var(--panel-3);
+  color: var(--text);
+}
+[data-theme='light'] .btn.primary,
+[data-theme='light'] .play-btn,
+[data-theme='light'] .play-btn.round,
+[data-theme='light'] .play-btn.xl,
+[data-theme='light'] .play-btn.small {
+  color: #ffffff;
+}
+[data-theme='light'] .mobile-nav {
+  background: rgba(255, 255, 255, 0.92);
+  border-top: 1px solid var(--line);
+  color: var(--text);
+}
+[data-theme='light'] .overlay {
+  background: rgba(15, 23, 42, 0.35);
+}
+[data-theme='light'] input,
+[data-theme='light'] textarea,
+[data-theme='light'] select {
+  color: var(--text);
+}
+
+/* ------------------------------------------------ Dynamic Artwork */
+[data-theme='dynamic'] {
+  --bg: #0b0b12;
+  --panel: rgba(255, 255, 255, 0.07);
+  --panel-2: rgba(255, 255, 255, 0.1);
+  --panel-3: rgba(255, 255, 255, 0.15);
+  --line: rgba(255, 255, 255, 0.16);
+  --text: #f7f7fb;
+  --muted: #b9b9c8;
+  --accent: var(--dyn-a, #7c5cff);
+  --accent-ink: #0a0a0c;
+  --radius: 20px;
+}
+[data-theme='dynamic'] .app {
+  background: var(--dyn-b, #0b0b12);
+  background:
+    radial-gradient(1000px 700px at 18% 0%, color-mix(in srgb, var(--dyn-a, #7c5cff) 55%, transparent), transparent 65%),
+    radial-gradient(900px 600px at 92% 100%, color-mix(in srgb, var(--dyn-a, #7c5cff) 32%, transparent), transparent 62%),
+    var(--dyn-b, #0b0b12);
+  background-attachment: fixed;
+  transition: background 0.6s ease;
+}
+[data-theme='dynamic'] .sidebar,
+[data-theme='dynamic'] .panel,
+[data-theme='dynamic'] .topbar,
+[data-theme='dynamic'] .player,
+[data-theme='dynamic'] .sheet,
+[data-theme='dynamic'] .fullplayer .fp-panel,
+[data-theme='dynamic'] .int-card,
+[data-theme='dynamic'] .nerd-grid,
+[data-theme='dynamic'] .eq-box {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+}
+[data-theme='dynamic'] .chip.active,
+[data-theme='dynamic'] .chip[aria-pressed='true'],
+[data-theme='dynamic'] .btn.primary {
+  background: var(--dyn-a, #7c5cff);
+  color: #0a0a0c;
+}
+[data-theme='dynamic'] .topbar {
+  border-radius: 99px;
+}
+
+/* ------------------------------------------------ Shared bits for new themes */
+.fp-quality {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.fp-quality b {
+  color: var(--text);
+  font-weight: 600;
+}
+.accent-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.accent-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  cursor: pointer;
+  padding: 0;
+}
+.accent-swatch.active {
+  border-color: var(--text);
+  transform: scale(1.08);
+}
+.yt-search-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.yt-search-row input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ------------------------------------------------ Theme picker */
 .theme-grid {
   display: grid;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import Icon from './Icons'
 import TrackList from './TrackList'
 import { isNative, openExternal } from '../lib/http'
+import { hasNativePlayback, nativeSearch } from '../lib/nativePlayer'
 import {
   createSpotifyPlayer,
   getSpotify,
@@ -551,7 +552,37 @@ export function YtMusicView({ app }) {
   const [error, setError] = useState('')
   const [now, setNow] = useState(null)
   const [busyId, setBusyId] = useState('')
+  const [ytQuery, setYtQuery] = useState('')
+  const [searchResults, setSearchResults] = useState(null)
+  const [searchBusy, setSearchBusy] = useState(false)
+  const [searchError, setSearchError] = useState('')
   const audioRef = useRef(null)
+
+  const runYtSearch = async (e) => {
+    if (e) e.preventDefault()
+    const q = ytQuery.trim()
+    if (!q) return
+    setSearchBusy(true)
+    setSearchError('')
+    try {
+      const res = await nativeSearch(q, 20)
+      setSearchResults(
+        res.map((r) => ({
+          videoId: r.videoId,
+          title: r.title,
+          artist: r.artists || 'YouTube Music',
+          album: r.album || '',
+          duration: r.duration || 0,
+          art: r.thumbnail || '',
+        })),
+      )
+    } catch (err) {
+      setSearchError((err && err.message) || 'Search failed')
+      setSearchResults([])
+    } finally {
+      setSearchBusy(false)
+    }
+  }
 
   const stopAudio = useCallback(() => {
     if (audioRef.current) {
@@ -765,6 +796,62 @@ export function YtMusicView({ app }) {
         </div>
       )}
 
+      {hasNativePlayback() ? (
+        <form className="yt-search-row" onSubmit={runYtSearch} role="search">
+          <input
+            className="search-input"
+            type="search"
+            placeholder="Search YouTube Music with InnerTubeX…"
+            value={ytQuery}
+            onChange={(e) => setYtQuery(e.target.value)}
+            aria-label="Search YouTube Music"
+          />
+          <button className="btn primary" type="submit" disabled={searchBusy || !ytQuery.trim()}>
+            {searchBusy ? 'Searching…' : 'Search'}
+          </button>
+          {searchResults !== null && (
+            <button className="btn ghost" type="button" onClick={() => { setSearchResults(null); setSearchError('') }}>
+              Clear
+            </button>
+          )}
+        </form>
+      ) : null}
+      {searchError && (
+        <p className="warn-box" style={{ marginBottom: 14 }}>
+          {searchError}
+        </p>
+      )}
+
+      {searchResults !== null ? (
+        <div className="view-body">
+          <div className="section-head">
+            <div>
+              <div className="section-kicker">InnerTubeX search</div>
+              <h2>Results for “{ytQuery.trim()}”</h2>
+            </div>
+            {searchBusy && <span className="muted small">Searching…</span>}
+          </div>
+          {searchResults.length ? (
+            <div>
+              {searchResults.map((t, i) => (
+                <ServiceTrack
+                  key={`${t.videoId}-${i}`}
+                  track={t}
+                  playing={!!(now && now.track.videoId === t.videoId && !now.paused)}
+                  busy={busyId === t.videoId}
+                  hint="Play with InnerTubeX"
+                  onPlay={playTrack}
+                  onOpen={(tr) => openInYtMusic(tr.videoId)}
+                  openLabel="Open in YouTube Music:"
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="muted">No songs found for that search.</p>
+          )}
+        </div>
+      ) : (
+      <>
       <div className="chip-row filter-row">
         <button
           className={`chip ${section.type === 'liked' ? 'active' : ''}`}
@@ -820,6 +907,8 @@ export function YtMusicView({ app }) {
           if YouTube does not allow it, the track opens in the YouTube Music app with your account.
         </p>
       </div>
+      </>
+      )}
     </div>
   )
 }

@@ -14,6 +14,16 @@ const TABS = [
   { id: 'addons', label: 'Add-ons', icon: 'puzzle' },
   { id: 'data', label: 'Data', icon: 'download' },
 ]
+const ACCENTS = [
+  { id: '', name: 'Theme default', color: 'transparent' },
+  { id: '#b6f34a', name: 'Lime', color: '#b6f34a' },
+  { id: '#6ff2c4', name: 'Mint', color: '#6ff2c4' },
+  { id: '#fa2d48', name: 'Red', color: '#fa2d48' },
+  { id: '#7fc8ff', name: 'Sky', color: '#7fc8ff' },
+  { id: '#ff9a4d', name: 'Orange', color: '#ff9a4d' },
+  { id: '#c79bff', name: 'Violet', color: '#c79bff' },
+  { id: '#ff7ad1', name: 'Pink', color: '#ff7ad1' },
+]
 const THEMES = [
   {
     id: 'midnight',
@@ -22,6 +32,46 @@ const THEMES = [
     bg: '#060607',
     a: '#b6f34a',
     b: '#222229',
+  },
+  {
+    id: 'classic',
+    name: 'Classic Dark',
+    hint: 'Neutral dark with a red accent',
+    bg: '#111113',
+    a: '#fa2d48',
+    b: '#26262c',
+  },
+  {
+    id: 'frost',
+    name: 'Frost',
+    hint: 'Cool frosted ice-blue glass',
+    bg: 'linear-gradient(160deg, #0a1826, #1d4566 60%, #0e2233)',
+    a: '#7fc8ff',
+    b: 'rgba(225,242,255,0.4)',
+  },
+  {
+    id: 'minimal',
+    name: 'Minimal',
+    hint: 'Flat, quiet and monochrome',
+    bg: '#0d0d0d',
+    a: '#ffffff',
+    b: '#232323',
+  },
+  {
+    id: 'dynamic',
+    name: 'Dynamic Artwork',
+    hint: 'Background follows the album colour',
+    bg: 'linear-gradient(135deg, #2a1e5c, #7c5cff 55%, #0b0b12)',
+    a: '#7c5cff',
+    b: 'rgba(255,255,255,0.25)',
+  },
+  {
+    id: 'light',
+    name: 'Light',
+    hint: 'Bright paper look for daytime',
+    bg: '#f4f5f7',
+    a: '#157a52',
+    b: '#dfe3ea',
   },
   {
     id: 'liquid-glass',
@@ -383,8 +433,9 @@ export default function SettingsSheet(p) {
                 </div>
                 {stats ? (
                   <div className="nerd-grid" key={nerdTick}>
-                    <NerdRow label="Source" value={stats.format} />
-                    <NerdRow label="Audio graph" value={stats.webAudio ? `Web Audio · ${stats.ctxState}` : 'plain audio element'} />
+                    <NerdRow label="Stream" value={stats.format} />
+                    <NerdRow label="Source" value={stats.source || 'Zoitify catalog'} />
+                    <NerdRow label="Audio engine" value={stats.engine || (stats.webAudio ? `Web Audio · ${stats.ctxState}` : 'WebView audio element')} />
                     <NerdRow label="Sample rate" value={stats.sampleRate ? `${stats.sampleRate} Hz` : 'n/a'} />
                     <NerdRow label="Output latency" value={stats.outputLatency != null ? `${stats.outputLatency.toFixed(1)} ms` : 'n/a'} />
                     <NerdRow label="Buffer ahead" value={`${stats.bufferAhead.toFixed(1)} s`} />
@@ -423,6 +474,29 @@ export default function SettingsSheet(p) {
                         <strong>{t.name}</strong>
                         <span className="muted">{t.hint}</span>
                       </button>
+                    )
+                  })}
+                </div>
+              </section>
+
+              <section className="sheet-section">
+                <h3>Accent colour</h3>
+                <p className="muted small">Use one accent colour on top of any theme.</p>
+                <div className="accent-row" role="radiogroup" aria-label="Accent colour">
+                  {ACCENTS.map((a) => {
+                    const active = (settings.accent || '') === a.id
+                    return (
+                      <button
+                        key={a.id || 'default'}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        aria-label={a.name}
+                        title={a.name}
+                        className={`accent-swatch ${active ? 'active' : ''}`}
+                        style={{ background: a.id ? a.color : 'conic-gradient(#b6f34a, #7fc8ff, #c79bff, #ff9a4d, #b6f34a)' }}
+                        onClick={() => setSettings((s) => ({ ...s, accent: a.id }))}
+                      />
                     )
                   })}
                 </div>

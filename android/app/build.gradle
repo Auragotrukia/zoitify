@@ -19,8 +19,8 @@ android {
     defaultConfig {
         applicationId "app.zoitify.music"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 3
-        versionName "3.0.0"
+        versionCode 4
+        versionName "3.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -40,9 +40,16 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
+            // Kept unminified: Media3, Ktor and kotlinx.serialization need keep
+            // rules that are easy to get wrong, and this app is small anyway.
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
+        }
+    }
+    packaging {
+        resources {
+            excludes += ['META-INF/AL2.0', 'META-INF/LGPL2.1', 'META-INF/DEPENDENCIES', 'META-INF/INDEX.LIST', 'META-INF/io.netty.versions.properties']
         }
     }
     splits {
@@ -60,6 +67,15 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // Native playback engine: Media3 / ExoPlayer + MediaSessionService.
+    implementation "androidx.media3:media3-exoplayer:$media3Version"
+    implementation "androidx.media3:media3-session:$media3Version"
+    // InnerTubeX: Kotlin YouTube Music InnerTube client (GPL-3.0).
+    implementation "com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion"
+    implementation "io.ktor:ktor-client-core:$ktorVersion"
+    implementation "io.ktor:ktor-client-okhttp:$ktorVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion"
+    implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:$serializationVersion"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
@@ -67,6 +83,16 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+// InnerTubeX v0.14.0 and Ktor 3.6.x are built with a newer Kotlin than the
+// compiler bundled with AGP 9.4.1 (2.2). They are binary compatible at the JVM
+// level, so allow the compiler to read the newer metadata.
+// (Move to a newer AGP with Kotlin 2.5+ to drop this flag.)
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions {
+        freeCompilerArgs.add('-Xskip-metadata-version-check')
+    }
+}
 
 try {
     def servicesJSON = file('google-services.json')

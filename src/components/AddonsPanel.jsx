@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Icon from './Icons'
-import { ADDON_EXAMPLE, SAMPLE_ADDON, fetchManifest, normalizeManifest } from '../lib/addons'
+import { ADDON_API_VERSION, ADDON_EXAMPLE, SAMPLE_ADDON, checkAddonUpdate, fetchManifest, normalizeManifest } from '../lib/addons'
 
 function Switch({ checked, onChange, label }) {
   return (
@@ -23,6 +23,26 @@ export default function AddonsPanel({ addons, onInstall, onRemove, onToggle, onO
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [showFormat, setShowFormat] = useState(false)
+  const [updateBusy, setUpdateBusy] = useState('')
+  const [updateInfo, setUpdateInfo] = useState(null)
+
+  const checkUpdate = async (a) => {
+    setError('')
+    setUpdateBusy(a.id)
+    setUpdateInfo(null)
+    try {
+      const res = await checkAddonUpdate(a)
+      if (!res.available) {
+        notify(`${a.name} is already up to date (v${a.version})`)
+      } else {
+        setUpdateInfo({ ...res.manifest, previous: a.version })
+      }
+    } catch (e) {
+      setError((e && e.message) || 'Could not check for an update')
+    } finally {
+      setUpdateBusy('')
+    }
+  }
 
   const installManifest = (manifest) => {
     onInstall(manifest)
@@ -97,9 +117,21 @@ export default function AddonsPanel({ addons, onInstall, onRemove, onToggle, onO
                 <div className="addon-info">
                   <strong>{a.name}</strong>
                   <span className="muted small">
-                    v{a.version || '1.0.0'} · {a.tracks.length} {a.tracks.length === 1 ? 'track' : 'tracks'}
+                    v{a.version || '1.0.0'} · API v{a.apiVersion || 1} · {a.tracks.length}{' '}
+                    {a.tracks.length === 1 ? 'track' : 'tracks'}
                     {a.description ? ` · ${a.description}` : ''}
                   </span>
+                  {a.updateUrl ? (
+                    <button
+                      type="button"
+                      className="text-btn"
+                      style={{ padding: 0, marginTop: 4 }}
+                      onClick={() => checkUpdate(a)}
+                      disabled={updateBusy === a.id}
+                    >
+                      {updateBusy === a.id ? 'Checking for update…' : 'Check for update'}
+                    </button>
+                  ) : null}
                 </div>
                 <Switch
                   checked={a.enabled !== false}
@@ -116,7 +148,34 @@ export default function AddonsPanel({ addons, onInstall, onRemove, onToggle, onO
         {!addons.length && (
           <p className="muted small int-note">No add-ons installed yet. Install the sample, paste add-on JSON or use a link.</p>
         )}
+        {updateInfo && (
+          <div className="int-warn small" role="alert" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span>
+              Update “{updateInfo.name}” from v{updateInfo.previous} to v{updateInfo.version}? Nothing changes until you
+              confirm.
+            </span>
+            <button
+              type="button"
+              className="btn primary small"
+              onClick={() => {
+                const m = updateInfo
+                setUpdateInfo(null)
+                installManifest(m)
+                notify(`Add-on “${m.name}” updated to v${m.version}`)
+              }}
+            >
+              Install update
+            </button>
+            <button type="button" className="btn ghost small" onClick={() => setUpdateInfo(null)}>
+              Not now
+            </button>
+          </div>
+        )}
         {error && <p className="int-warn small">{error}</p>}
+        <p className="muted small int-note">
+          Add-on API v{ADDON_API_VERSION}. Add-ons are declarative JSON: they list tracks and stream links, and never run
+          code inside the app. See docs/ADDONS.md for the full interface and compatibility rules.
+        </p>
       </section>
 
       <section className="int-card">

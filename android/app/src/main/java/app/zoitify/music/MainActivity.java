@@ -5,12 +5,14 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
+import app.zoitify.music.playback.ZoitifyNativePlugin;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(ZoitifyNativePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Android 13+: ask once so the lock screen / media notification can show.

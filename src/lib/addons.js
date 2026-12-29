@@ -7,6 +7,23 @@ import { httpJson } from './http'
 
 const KEY = 'zoitify:addons:v1'
 
+// Add-on interface version supported by this app. See docs/ADDONS.md.
+export const ADDON_API_VERSION = 2
+export const APP_VERSION = '3.1.0'
+
+// Compare dotted versions ("1.2.0" > "1.10.0" is false): returns -1, 0 or 1.
+export function compareVersions(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = String(b || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0
+    const y = pb[i] || 0
+    if (x > y) return 1
+    if (x < y) return -1
+  }
+  return 0
+}
+
 export const SAMPLE_ADDON = {
   id: 'archive-gems',
   name: 'Archive Gems',
@@ -63,6 +80,15 @@ export function normalizeManifest(input) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('An add-on must be a JSON object')
   const name = str(data.name, 60)
   if (!name) throw new Error('The add-on needs a "name"')
+  // Compatibility checks: an add-on must not be newer than the interface we support.
+  const apiVersion = Number.isFinite(Number(data.apiVersion)) ? Math.max(1, Math.trunc(Number(data.apiVersion))) : 1
+  if (apiVersion > ADDON_API_VERSION) {
+    throw new Error(`This add-on needs add-on API v${apiVersion}, but this app supports v${ADDON_API_VERSION}. Update Zoitify to install it.`)
+  }
+  const minAppVersion = str(data.minAppVersion, 20)
+  if (minAppVersion && compareVersions(APP_VERSION, minAppVersion) < 0) {
+    throw new Error(`This add-on needs Zoitify ${minAppVersion} or newer. Update Zoitify to install it.`)
+  }
   if (!Array.isArray(data.tracks) || !data.tracks.length) throw new Error('The add-on needs a non-empty "tracks" list')
   if (data.tracks.length > 500) throw new Error('An add-on can hold at most 500 tracks')
   const tracks = []
@@ -82,13 +108,33 @@ export function normalizeManifest(input) {
     })
   })
   if (!tracks.length) throw new Error('No playable tracks found. Each track needs an http(s) "src".')
+  const list = (v, max = 8) => (Array.isArray(v) ? v.map((x) => str(x, 40)).filter(Boolean).slice(0, max) : [])
   return {
     id: slug(data.id || name),
     name,
     version: str(data.version, 20) || '1.0.0',
     description: str(data.description, 300),
+    apiVersion,
+    minAppVersion,
+    // What the add-on provides. "tracks" is the only capability implemented today.
+    capabilities: list(data.capabilities, 8) .length ? list(data.capabilities, 8) : ['tracks'],
+    // What the add-on asks for. Declarative add-ons cannot run code, so this is informational.
+    permissions: list(data.permissions, 8),
+    homepage: /^https?:\/\//i.test(str(data.homepage, 500)) ? str(data.homepage, 500) : '',
+    // Optional link to a newer add-on JSON. Updates are only installed after the user confirms.
+    updateUrl: /^https?:\/\//i.test(str(data.updateUrl, 500)) ? str(data.updateUrl, 500) : '',
     tracks,
   }
+}
+
+// Fetch an add-on's update link and compare versions. Does not install anything.
+export async function checkAddonUpdate(addon) {
+  const url = str(addon && addon.updateUrl, 500)
+  if (!/^https?:\/\//i.test(url)) throw new Error('This add-on has no update link')
+  const manifest = await fetchManifest(url)
+  if (manifest.id !== addon.id) throw new Error('The update link points to a different add-on')
+  const available = compareVersions(manifest.version, addon.version) > 0
+  return { available, manifest }
 }
 
 export async function fetchManifest(url) {

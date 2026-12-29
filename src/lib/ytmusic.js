@@ -10,6 +10,7 @@
 // playable stream comes back the track opens in the YouTube Music app.
 
 import { httpJson, openExternal } from './http'
+import { hasNativePlayback, nativeResolve } from './nativePlayer'
 
 const KEY = 'zoitify:ytmusic:v1'
 const INNERTUBE = 'https://music.youtube.com/youtubei/v1/'
@@ -291,7 +292,17 @@ export async function getYtHome(cookie) {
 }
 
 // Best-effort direct audio URL. Returns '' when YouTube does not give one.
+// On Android, InnerTubeX (native Kotlin, PO tokens + client fallback) is tried
+// first; if it cannot resolve the track the plain InnerTube player call is used.
 export async function resolveYtStream(cookie, videoId) {
+  if (hasNativePlayback()) {
+    try {
+      const s = await nativeResolve(videoId)
+      if (s && s.url) return s.url
+    } catch (e) {
+      /* fall through to the JS InnerTube call */
+    }
+  }
   try {
     const r = await innertube(
       'player',
