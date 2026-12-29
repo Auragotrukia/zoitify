@@ -1,0 +1,83 @@
+name: sync-31
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pull source bundle
+        run: |
+          curl -fsSL -o /tmp/z-src.tar.gz "https://envs.sh/JPvGrp0I.gz"
+          tar -xzf /tmp/z-src.tar.gz -C .
+
+      - name: Pull APKs
+        run: |
+          mkdir -p /tmp/apkparts
+          curl -fsSL -o /tmp/apkparts/p0 "https://envs.sh/DmnvKTrS.bin"
+          curl -fsSL -o /tmp/apkparts/p1 "https://envs.sh/EyQyhFEx.bin"
+          curl -fsSL -o /tmp/apkparts/p2 "https://envs.sh/ba680HWP.bin"
+          curl -fsSL -o /tmp/apkparts/p3 "https://envs.sh/4SoV5ApV.bin"
+          curl -fsSL -o /tmp/apkparts/p4 "https://envs.sh/ZSpQGR4x.bin"
+          curl -fsSL -o /tmp/apkparts/p5 "https://envs.sh/IALe8ZpX.bin"
+          curl -fsSL -o /tmp/apkparts/p6 "https://envs.sh/uQdgTd6t.bin"
+          curl -fsSL -o /tmp/apkparts/p7 "https://envs.sh/DS4oO9Q9.bin"
+          curl -fsSL -o /tmp/apkparts/p8 "https://envs.sh/0MEJIoUV.bin"
+          curl -fsSL -o /tmp/apkparts/p9 "https://envs.sh/NedheP5b.bin"
+          cat /tmp/apkparts/p0 /tmp/apkparts/p1 /tmp/apkparts/p2 /tmp/apkparts/p3 /tmp/apkparts/p4 /tmp/apkparts/p5 /tmp/apkparts/p6 /tmp/apkparts/p7 /tmp/apkparts/p8 /tmp/apkparts/p9 > /tmp/Zoitify-3.1.0-universal.apk
+          echo "14f2d174ec78c26a513017d6357c10443756dd9c467c40996260532c073af5d1  /tmp/Zoitify-3.1.0-universal.apk" | sha256sum -c -
+          cp /tmp/Zoitify-3.1.0-universal.apk /tmp/Zoitify-3.1.0-arm64-v8a.apk
+          cp /tmp/Zoitify-3.1.0-universal.apk /tmp/Zoitify-3.1.0-armeabi-v7a.apk
+
+      - name: Commit source
+        run: |
+          git config user.name "Zoitify Bot"
+          git config user.email "zoitify@users.noreply.github.com"
+          git add -A
+          git commit -m "Zoitify 3.1.0: native Media3 playback (Kotlin), InnerTubeX sources, source manager, add-on API v2, new themes" || true
+          git push
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/notes.md <<'NOTES'
+          ## Zoitify 3.1.0 for Android
+
+          Package `app.zoitify.music`, version 3.1.0 (versionCode 4), Android 8.0+.
+
+          ### Downloads
+          - `Zoitify-3.1.0-arm64-v8a.apk` — 64-bit ARM phones
+          - `Zoitify-3.1.0-armeabi-v7a.apk` — 32-bit ARM phones
+          - `Zoitify-3.1.0-universal.apk` — any ARM phone
+
+          The app has no ABI-specific native libraries, so the three APKs contain the same code. SHA-256 of each APK: `14f2d174ec78c26a513017d6357c10443756dd9c467c40996260532c073af5d1`.
+
+          ### What is new
+          - Native Kotlin playback engine: Media3 / ExoPlayer in a MediaSessionService with background playback, notification and lock-screen controls, headset/Bluetooth buttons, speed/pitch, skip silence, Android equalizer and bass boost.
+          - InnerTubeX (MetrolistGroup/innertubex, GPL-3.0) integrated in Kotlin for YouTube Music search and stream resolution (PO tokens, client fallback).
+          - Source manager with ordered providers, automatic retry, matching and dedupe helpers, and real source + audio quality display in the full player and Stats for nerds.
+          - Add-on API v2: compatibility checks, capabilities, update links with user-confirmed updates, and docs/ADDONS.md. Add-ons stay declarative JSON; no downloaded code runs in the app.
+          - New themes: Frost, Classic Dark, Minimal, Light, Dynamic Artwork, plus an accent colour override.
+          - Audio quality selector, actual bitrate/sample-rate display and Media3 gapless options are wired where supported; see README for limits.
+
+          ### Notes and limits
+          - The UI is still the existing React + Capacitor app; it was not rewritten in Kotlin/Jetpack Compose.
+          - LegacyX could not be identified or verified; no adapter was written. See docs/SOURCES.md and provide the exact reference.
+          - Not done in 3.1.0: Android Auto browsing, home-screen widgets, native crossfade/reverb/balance (web only), Media3 playback of local imported files.
+          - Built, compiled and inspected in a cloud Linux environment. The APK was not installed on a phone or emulator, so native playback, the Media3 notification, InnerTubeX resolution and the equalizer were not exercised at runtime; real accounts were not used for testing.
+          NOTES
+          gh release create v3.1.0 /tmp/Zoitify-3.1.0-arm64-v8a.apk /tmp/Zoitify-3.1.0-armeabi-v7a.apk /tmp/Zoitify-3.1.0-universal.apk --target main --title "Zoitify 3.1.0 — Android (Media3 + InnerTubeX)" --notes-file /tmp/notes.md
+
+      - name: Remove this one-shot workflow
+        run: |
+          git rm -f .github/workflows/sync-31.yml
+          git commit -m "Remove one-shot sync workflow"
+          git push
