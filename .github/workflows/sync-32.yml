@@ -1,0 +1,107 @@
+name: Sync Zoitify 3.2.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download and extract source
+        run: |
+          mkdir -p /tmp/src_parts
+          curl -fsSL "https://envs.sh/PF7ZiWwe.bin" -o /tmp/src_parts/src-00
+          curl -fsSL "https://envs.sh/kdAWYMIA.bin" -o /tmp/src_parts/src-01
+          curl -fsSL "https://envs.sh/VuwPEIYO.bin" -o /tmp/src_parts/src-02
+          curl -fsSL "https://envs.sh/6RiLdzXw.bin" -o /tmp/src_parts/src-03
+          curl -fsSL "https://envs.sh/YvnGn6P4.bin" -o /tmp/src_parts/src-04
+          curl -fsSL "https://envs.sh/GvhEmXw2.bin" -o /tmp/src_parts/src-05
+          cat /tmp/src_parts/src-0* > /tmp/src.tar.gz
+          echo "ae74d9b024230162a4f6d53aca5ff1b6dd30973029f4b6d4dd301d7258967c20  /tmp/src.tar.gz" | sha256sum -c -
+          mkdir -p release
+          tar -xzf /tmp/src.tar.gz -C .
+      - name: Fetch release/Zoitify-3.2.0-arm64-v8a.apk
+        run: |
+          mkdir -p release
+          curl -fsSL "https://envs.sh/ZEBkOfiu.bin" -o /tmp/p_a64-00
+          curl -fsSL "https://envs.sh/CrTMDXVe.bin" -o /tmp/p_a64-01
+          curl -fsSL "https://envs.sh/w7UJXOKM.bin" -o /tmp/p_a64-02
+          curl -fsSL "https://envs.sh/awkQvgdw.bin" -o /tmp/p_a64-03
+          curl -fsSL "https://envs.sh/oe1NNdY8.bin" -o /tmp/p_a64-04
+          curl -fsSL "https://envs.sh/CK4ToSnP.bin" -o /tmp/p_a64-05
+          curl -fsSL "https://envs.sh/g6DHDdWU.bin" -o /tmp/p_a64-06
+          curl -fsSL "https://envs.sh/s7xG0Nr0.bin" -o /tmp/p_a64-07
+          curl -fsSL "https://envs.sh/GNc1fjnc.bin" -o /tmp/p_a64-08
+          curl -fsSL "https://envs.sh/GZe0lOOi.bin" -o /tmp/p_a64-09
+          cat /tmp/p_a64-00 /tmp/p_a64-01 /tmp/p_a64-02 /tmp/p_a64-03 /tmp/p_a64-04 /tmp/p_a64-05 /tmp/p_a64-06 /tmp/p_a64-07 /tmp/p_a64-08 /tmp/p_a64-09 > release/Zoitify-3.2.0-arm64-v8a.apk
+          echo "b4cb268d30ea60c06542ec6ac0cadf18ae88fccf1e4caa90d1d8d9a0898c6813  release/Zoitify-3.2.0-arm64-v8a.apk" | sha256sum -c -
+      - name: Fetch release/Zoitify-3.2.0-armeabi-v7a.apk
+        run: |
+          mkdir -p release
+          curl -fsSL "https://envs.sh/7IYcSI2Z.bin" -o /tmp/p_a32-00
+          curl -fsSL "https://envs.sh/dcUyagXY.bin" -o /tmp/p_a32-01
+          curl -fsSL "https://envs.sh/e4rFVdal.bin" -o /tmp/p_a32-02
+          curl -fsSL "https://envs.sh/ha7TqV9F.bin" -o /tmp/p_a32-03
+          curl -fsSL "https://envs.sh/8NRGepiu.bin" -o /tmp/p_a32-04
+          curl -fsSL "https://envs.sh/rpYxOf8I.bin" -o /tmp/p_a32-05
+          curl -fsSL "https://envs.sh/X82ibd97.bin" -o /tmp/p_a32-06
+          curl -fsSL "https://envs.sh/v3s9bVur.bin" -o /tmp/p_a32-07
+          curl -fsSL "https://envs.sh/01fVv1OE.bin" -o /tmp/p_a32-08
+          curl -fsSL "https://envs.sh/pz4UwIPj.bin" -o /tmp/p_a32-09
+          cat /tmp/p_a32-00 /tmp/p_a32-01 /tmp/p_a32-02 /tmp/p_a32-03 /tmp/p_a32-04 /tmp/p_a32-05 /tmp/p_a32-06 /tmp/p_a32-07 /tmp/p_a32-08 /tmp/p_a32-09 > release/Zoitify-3.2.0-armeabi-v7a.apk
+          echo "bd768877e368a43d84b4e9d312ede55a30ec3d4b58a3381544a165e8cdcd8ff7  release/Zoitify-3.2.0-armeabi-v7a.apk" | sha256sum -c -
+      - name: Fetch release/Zoitify-3.2.0-universal.apk
+        run: |
+          mkdir -p release
+          curl -fsSL "https://envs.sh/VSDoDCqW.bin" -o /tmp/p_uni-00
+          curl -fsSL "https://envs.sh/25J0NQ6i.bin" -o /tmp/p_uni-01
+          curl -fsSL "https://envs.sh/tW7uGqAr.bin" -o /tmp/p_uni-02
+          curl -fsSL "https://envs.sh/fIfcpXkR.bin" -o /tmp/p_uni-03
+          curl -fsSL "https://envs.sh/osFTNjZS.bin" -o /tmp/p_uni-04
+          curl -fsSL "https://envs.sh/M7SwUDjf.bin" -o /tmp/p_uni-05
+          curl -fsSL "https://envs.sh/wJ3ZRdgI.bin" -o /tmp/p_uni-06
+          curl -fsSL "https://envs.sh/L6GATnia.bin" -o /tmp/p_uni-07
+          curl -fsSL "https://envs.sh/SmxXuIpa.bin" -o /tmp/p_uni-08
+          curl -fsSL "https://envs.sh/BfWv3Ybd.bin" -o /tmp/p_uni-09
+          cat /tmp/p_uni-00 /tmp/p_uni-01 /tmp/p_uni-02 /tmp/p_uni-03 /tmp/p_uni-04 /tmp/p_uni-05 /tmp/p_uni-06 /tmp/p_uni-07 /tmp/p_uni-08 /tmp/p_uni-09 > release/Zoitify-3.2.0-universal.apk
+          echo "2283d5c3383bcdcbf83147aef6c15fb652c483f2cbec0a350345fa296450e462  release/Zoitify-3.2.0-universal.apk" | sha256sum -c -
+          ls -l release/*.apk
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Release Zoitify 3.2.0: new UI, real YouTube Music songs, lossless add-ons, Apple Music style player"
+          git push
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > /tmp/notes.md <<'EOF'
+Zoitify 3.2.0
+
+UI rebuilt in the style of the reference photos (Apple Music x Spotify): Home with greeting, Featured card, Recently Played and Made for You; Search with category tiles, Trending and Browse Categories; Your Library with pill filters; Profile hub with stacked Themes cards; floating mini player and a new full player.
+
+- Real YouTube Music songs: InnerTubeX search and playback, built in and always on.
+- Apple Music style full player with quality pill and live codec info (codec, bitrate, sample rate, bit depth, channels, source, engine, buffer).
+- Lossless, Hi-Res and Dolby Atmos add-on streams with declared quality badges.
+- Synced lyrics for streamed tracks from LRCLIB.
+- Discord Rich Presence (token + local bridge) kept, references to other apps removed.
+- Real per-ABI APKs: arm64-v8a 17,082,072 bytes, armeabi-v7a 17,080,850 bytes, universal 17,097,311 bytes.
+
+Sizes and SHA-256:
+b4cb268d30ea60c06542ec6ac0cadf18ae88fccf1e4caa90d1d8d9a0898c6813  Zoitify-3.2.0-arm64-v8a.apk
+bd768877e368a43d84b4e9d312ede55a30ec3d4b58a3381544a165e8cdcd8ff7  Zoitify-3.2.0-armeabi-v7a.apk
+2283d5c3383bcdcbf83147aef6c15fb652c483f2cbec0a350345fa296450e462  Zoitify-3.2.0-universal.apk
+
+Not verified on a real Android device: native playback, InnerTubeX search/streams, LRCLIB lyrics, the native ABI call and the equalizer were not run on a phone here. LegacyX is still not a verified project and is not included.
+EOF
+          gh release create v3.2.0 --target main --title "Zoitify 3.2.0" --notes-file /tmp/notes.md release/Zoitify-3.2.0-arm64-v8a.apk release/Zoitify-3.2.0-armeabi-v7a.apk release/Zoitify-3.2.0-universal.apk
+      - name: Remove workflow file
+        run: |
+          git rm .github/workflows/sync-32.yml
+          git commit -m "Remove one-shot release workflow"
+          git push
