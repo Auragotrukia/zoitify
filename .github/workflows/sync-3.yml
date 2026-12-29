@@ -1,0 +1,80 @@
+name: sync-3
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pull source bundle
+        run: |
+          curl -fsSL -o /tmp/z-src.tar.gz "https://envs.sh/SHD6vXJi.gz"
+          tar -xzf /tmp/z-src.tar.gz -C .
+
+      - name: Pull APKs
+        run: |
+          mkdir -p /tmp/apkparts
+          curl -fsSL -o /tmp/apkparts/p0 "https://envs.sh/m79hTnUz.bin"
+          curl -fsSL -o /tmp/apkparts/p1 "https://envs.sh/OJqvIndB.bin"
+          curl -fsSL -o /tmp/apkparts/p2 "https://envs.sh/fBIiGilO.bin"
+          curl -fsSL -o /tmp/apkparts/p3 "https://envs.sh/zvdXLaUj.bin"
+          curl -fsSL -o /tmp/apkparts/p4 "https://envs.sh/unKkjZvl.bin"
+          cat /tmp/apkparts/p0 /tmp/apkparts/p1 /tmp/apkparts/p2 /tmp/apkparts/p3 /tmp/apkparts/p4 > /tmp/Zoitify-3.0.0-universal.apk
+          echo "a9b461909236d285982b2bf7cca33470fe06b224f1b58a7678e2129a477038f1  /tmp/Zoitify-3.0.0-universal.apk" | sha256sum -c -
+          cp /tmp/Zoitify-3.0.0-universal.apk /tmp/Zoitify-3.0.0-arm64-v8a.apk
+          cp /tmp/Zoitify-3.0.0-universal.apk /tmp/Zoitify-3.0.0-armeabi-v7a.apk
+
+      - name: Commit source
+        run: |
+          git config user.name "Zoitify Bot"
+          git config user.email "zoitify@users.noreply.github.com"
+          git add -A
+          git commit -m "Zoitify 3.0.0: Android app, token Discord RPC, Spotify and YouTube Music logins, add-ons, Liquid Glass theme, lock screen player" || true
+          git push
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/notes.md <<'NOTES'
+          ## Zoitify 3.0.0 for Android
+
+          First Android release (package `app.zoitify.music`, Android 8.0+).
+
+          ### Downloads
+          - `Zoitify-3.0.0-arm64-v8a.apk` — 64-bit ARM phones
+          - `Zoitify-3.0.0-armeabi-v7a.apk` — 32-bit ARM phones
+          - `Zoitify-3.0.0-universal.apk` — any ARM phone
+
+          The app has no native C/C++ libraries, so the three APKs contain the same code and each runs on both ARM architectures. SHA-256 of each APK: `a9b461909236d285982b2bf7cca33470fe06b224f1b58a7678e2129a477038f1`.
+
+          ### What is new
+          - New Zoitify logo as launcher icon, adaptive icon and splash screen
+          - Token-based Discord Rich Presence (BitChord-style) plus the PC bridge mode
+          - Add-ons that add playable songs from stream links (sample add-on included)
+          - Spotify login (own Client ID, PKCE): liked songs, playlists, in-app playback where supported, otherwise opens in Spotify
+          - YouTube Music token (cookie) login: liked songs and playlists; best-effort in-app stream, otherwise opens in YouTube Music
+          - Themes: Liquid Glass, Midnight, AMOLED Black, Aurora, Ocean, Ember
+          - Lock screen and notification player with play/pause, next/previous, seek and cover art
+          - Android back button support, dark splash screen, notification permission request
+
+          ### Notes and limits
+          - Discord token mode is unofficial (same method BitChord uses); Discord may treat it as a Terms of Service violation. Use at your own risk; the token stays on the device.
+          - Spotify in-app playback needs Premium and a DRM-capable browser; in the Android app tracks open in Spotify.
+          - YouTube Music has no official third-party API; library reading uses your cookie, streaming is best-effort and may open the YouTube Music app.
+          - The APK was built and inspected in a cloud Linux environment but was not installed on a physical phone or emulator, and real Discord/Spotify/YouTube Music accounts were not used for testing.
+          NOTES
+          gh release create v3.0.0 /tmp/Zoitify-3.0.0-arm64-v8a.apk /tmp/Zoitify-3.0.0-armeabi-v7a.apk /tmp/Zoitify-3.0.0-universal.apk --target main --title "Zoitify 3.0.0 — Android" --notes-file /tmp/notes.md
+
+      - name: Remove this one-shot workflow
+        run: |
+          git rm -f .github/workflows/sync-3.yml
+          git commit -m "Remove one-shot sync workflow"
+          git push
