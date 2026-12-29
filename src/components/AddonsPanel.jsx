@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Icon from './Icons'
 import { ADDON_API_VERSION, ADDON_EXAMPLE, SAMPLE_ADDON, checkAddonUpdate, fetchManifest, normalizeManifest } from '../lib/addons'
+import { qualityBadge } from '../lib/sources'
 
 function Switch({ checked, onChange, label }) {
   return (
@@ -85,17 +86,39 @@ export default function AddonsPanel({ addons, onInstall, onRemove, onToggle, onO
 
   return (
     <div className="int-panel">
+      <section className="int-card z-builtin-card">
+        <div className="int-head">
+          <div>
+            <h3>Playback sources</h3>
+            <p className="muted small">
+              InnerTubeX is built in and always on. It searches YouTube Music and resolves real song streams. Enabled
+              add-ons add lossless, hi-res or other streams and show up in Search, Your Library and the player.
+            </p>
+          </div>
+        </div>
+        <div className="z-source-row">
+          <span className="z-source-ic yt">
+            <Icon name="youtube" size={20} />
+          </span>
+          <div className="z-source-text">
+            <strong>InnerTubeX</strong>
+            <span>YouTube Music search and streams</span>
+          </div>
+          <span className="int-status ok">Always on</span>
+        </div>
+      </section>
+
       <section className="int-card">
         <div className="int-head">
           <div>
-            <h3>Add-ons</h3>
+            <h3>Installed add-ons</h3>
             <p className="muted small">
-              Add-ons add extra playable songs from stream links (for example public music on archive.org). Enabled
-              add-ons show up in Your Library, in Search and in the Add-ons page.
+              Enabled add-ons show up in Your Library, in Search and in the Add-ons page. You can also paste a stream
+              list with lossless or hi-res links (FLAC, ALAC, WAV) and declare its codec.
             </p>
           </div>
           <span className="int-status ok">
-            {addons.length} {addons.length === 1 ? 'installed' : 'installed'}
+            {addons.length} installed
           </span>
         </div>
 
@@ -116,6 +139,13 @@ export default function AddonsPanel({ addons, onInstall, onRemove, onToggle, onO
               <div className="addon-row" key={a.id}>
                 <div className="addon-info">
                   <strong>{a.name}</strong>
+                  {[...new Set((a.tracks || []).map((t) => t.quality && qualityBadge(t.quality)).filter(Boolean))].length > 0 && (
+                    <span className="z-addon-badges">
+                      {[...new Set((a.tracks || []).map((t) => t.quality && qualityBadge(t.quality)).filter(Boolean))].map((b) => (
+                        <span className="z-qbadge" key={b}>{b}</span>
+                      ))}
+                    </span>
+                  )}
                   <span className="muted small">
                     v{a.version || '1.0.0'} · API v{a.apiVersion || 1} · {a.tracks.length}{' '}
                     {a.tracks.length === 1 ? 'track' : 'tracks'}
@@ -210,8 +240,9 @@ export default function AddonsPanel({ addons, onInstall, onRemove, onToggle, onO
           <div>
             <h3>Paste add-on JSON</h3>
             <p className="muted small">
-              Each track needs a title, an artist and an http(s) stream link. The server must allow cross-origin
-              playback (CORS), because tracks play through the equalizer.
+              Each track needs a title, an artist and an http(s) stream link. Add codec, bitDepth, sampleRate and
+              lossless: true for lossless streams, or dolbyAtmos: true for a Dolby Atmos stream. The label comes from
+              the add-on; the app shows it as declared.
             </p>
           </div>
         </div>

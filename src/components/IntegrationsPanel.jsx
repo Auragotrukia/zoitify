@@ -323,7 +323,7 @@ export default function IntegrationsPanel({
             onClick={() => patch('presence', { mode: 'token' })}
             aria-pressed={mode === 'token'}
           >
-            Token (Android, like BitChord)
+            Token (Android)
           </button>
         </div>
 
@@ -443,7 +443,7 @@ export default function IntegrationsPanel({
             )}
             <div className="warn-box">
               <strong>Use at your own risk.</strong> Discord has no official API for this. Zoitify connects to Discord's
-              user gateway with your account token and identifies as “Discord Android”, the same method BitChord uses.
+              user gateway with your account token and identifies as “Discord Android”.
               This is unofficial and Discord may treat it as a Terms of Service violation (account limits are
               possible). The token stays on this device and is sent only to Discord. Never share it. To get it: open
               discord.com in a desktop browser, log in, open Developer Tools → Network, click a request to

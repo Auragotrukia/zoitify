@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from './Icons'
 import TrackList, { TrackCover } from './TrackList'
 import {
@@ -13,7 +13,9 @@ import {
   artistTracks,
   artistNameOf,
   formatTotal,
+  formatTime,
 } from '../data/catalog'
+import { qualityBadge } from '../lib/sources'
 
 /* ---------------------------------------------------------------- shared bits */
 
@@ -155,287 +157,467 @@ function ArtistCard({ artist, app }) {
   )
 }
 
-/* ---------------------------------------------------------------- home */
+/* ---------------------------------------------------------------- home / search / library (photo layout) */
 
-function GachaCard({ app }) {
-  const [pickId, setPickId] = useState(null)
-  const pick = pickId ? app.byId[pickId] : null
-  const roll = () => {
-    let id = tracks[Math.floor(Math.random() * tracks.length)]?.id
-    for (let guard = 0; guard < 8 && id === pickId; guard++) {
-      id = tracks[Math.floor(Math.random() * tracks.length)]?.id
-    }
-    setPickId(id)
-  }
+function BtnIcon({ name, onClick, label, size = 22, className = '' }) {
   return (
-    <div className="gacha-card">
-      <div className="gacha-left">
-        <span className="section-kicker">
-          <Icon name="dice" size={14} /> Gacha pick
+    <button type="button" className={`z-icon-btn ${className}`} onClick={onClick} aria-label={label} title={label}>
+      <Icon name={name} size={size} />
+    </button>
+  )
+}
+
+function YtSongRow({ track, app, onPlay }) {
+  const isCurrent = app.currentId === track.id
+  return (
+    <div
+      className={`z-row ${isCurrent ? 'playing' : ''}`}
+      role="button"
+      tabIndex={0}
+      onClick={onPlay}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onPlay()
+        }
+      }}
+      aria-label={`Play ${track.title} by ${artistNameOf(track)}`}
+    >
+      <TrackCover track={track} size={50} rounded={10} />
+      <div className="z-row-text">
+        <strong>{track.title}</strong>
+        <span>
+          {artistNameOf(track)}
+          {track.album ? ` · ${track.album}` : ''}
         </span>
-        <h3>{pick ? 'Your roll' : 'Leave it to chance'}</h3>
-        <p className="muted small">Roll for a random song from the catalog. No skips, no bad pulls: only surprises.</p>
-        <div className="gacha-actions">
-          <button className="btn primary" onClick={roll}>
-            <Icon name="dice" size={17} /> {pick ? 'Roll again' : 'Roll the gacha'}
-          </button>
-          {pick && (
-            <button className="btn ghost" onClick={() => app.playIds([pick.id], 0, 'Gacha')}>
-              <Icon name="play" size={17} /> Play it
-            </button>
-          )}
-        </div>
       </div>
-      <div className={`gacha-result ${pick ? 'has' : ''}`}>
-        {pick ? (
-          <>
-            <TrackCover track={pick} size={96} rounded={12} />
-            <div className="gacha-meta">
-              <strong>{pick.title}</strong>
-              <span className="muted small">{artistNameOf(pick)}</span>
-            </div>
-            <button
-              className="play-btn small gacha-play"
-              onClick={() => app.playIds([pick.id], 0, 'Gacha')}
-              aria-label={`Play ${pick.title}`}
-            >
-              <Icon name="play" size={18} />
-            </button>
-          </>
-        ) : (
-          <div className="gacha-placeholder" aria-hidden="true">
-            <Icon name="sparkles" size={40} />
-            <span>? ? ?</span>
-          </div>
-        )}
-      </div>
+      {track.quality && qualityBadge(track.quality) ? <span className="z-qbadge">{qualityBadge(track.quality)}</span> : null}
+      <span className="z-row-time">{formatTime(track.duration)}</span>
+      <button
+        type="button"
+        className="z-row-more"
+        onClick={(e) => {
+          e.stopPropagation()
+          app.setAddTrackId(track.id)
+        }}
+        aria-label={`Add ${track.title} to a playlist`}
+        title="Add to playlist"
+      >
+        <Icon name="plus" size={18} />
+      </button>
+    </div>
+  )
+}
+
+function Tile({ track, app, onPlay, size = 108, caption }) {
+  return (
+    <button type="button" className="z-tile" onClick={onPlay} aria-label={`Play ${track.title}`}>
+      <span className="z-tile-art">
+        <TrackCover track={track} size={size} rounded={14} />
+        <span className="z-tile-play">
+          <Icon name="play" size={16} />
+        </span>
+      </span>
+      <span className="z-tile-title">{track.title}</span>
+      <span className="z-tile-sub">{caption || artistNameOf(track)}</span>
+    </button>
+  )
+}
+
+function SecHead({ title, action, actionLabel = 'See all', onAction }) {
+  return (
+    <div className="z-sec-head">
+      <h2>{title}</h2>
+      {action !== false && (
+        <button type="button" className="z-see-all" onClick={onAction || action}>
+          {actionLabel} ›
+        </button>
+      )}
     </div>
   )
 }
 
 export function HomeView({ app }) {
   const hour = new Date().getHours()
-  const greeting = hour < 5 ? 'Still up?' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const quick = [...mixes.slice(0, 4), { id: 'liked', title: 'Liked Songs', liked: true }]
-  const recent = app.recentTracks.slice(0, 6)
-  const sec = app.settings?.homeSections || {}
+  const greeting = hour < 5 ? 'Still up?' : hour < 12 ? 'Good morning,' : hour < 18 ? 'Good afternoon,' : 'Good evening,'
+  const name = (app.settings && app.settings.profileName) || 'Yash'
+  const yt = app.ytHome || []
+  const recentReal = (app.recentTracks || []).slice(0, 8)
+  const recent = recentReal.length ? recentReal : tracks.slice(0, 6)
+  const recentIds = recent.map((t) => t.id)
   const picks = (app.topPicks || []).map((id) => app.byId[id]).filter(Boolean).slice(0, 6)
-  const pickIds = picks.map((t) => t.id)
+  const featuredYt = yt[0]
+  const featureAlbum = albums[0]
+  const featureCover = featuredYt ? featuredYt.cover : featureAlbum.cover
+  const featureTitle = featuredYt ? featuredYt.title : 'Midnight Overdrive'
+  const featureSub = featuredYt ? artistNameOf(featuredYt) : 'Kairo Voss · Neon Tide'
+  const daily = mixes[0]
 
   return (
-    <div className="view home">
-      <h1 className="greeting">{greeting}</h1>
+    <div className="z-view">
+      <header className="z-topbar">
+        <span className="z-wordmark">Zoitify</span>
+        <div className="z-top-actions">
+          <BtnIcon name="search" onClick={() => app.go({ name: 'search' })} label="Search" />
+          <button type="button" className="z-avatar" onClick={() => app.openSettings('profile')} aria-label="Open profile and settings">
+            <img src="/icon.svg" alt="" />
+          </button>
+        </div>
+      </header>
 
-      <div className="quick-grid">
-        {quick.map((m) =>
-          m.liked ? (
-            <button key={m.id} className="quick-tile" onClick={() => app.go({ name: 'collection', id: 'liked' })}>
-              <span className="quick-cover liked-cover">
-                <Icon name="heartFilled" size={26} />
-              </span>
-              <span className="quick-name">Liked Songs</span>
-              <span
-                className="quick-play"
-                role="button"
-                aria-label="Play Liked Songs"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  app.playIds(app.liked, 0, 'Liked Songs')
-                }}
-              >
-                <Icon name="play" size={16} />
-              </span>
-            </button>
-          ) : (
-            <button key={m.id} className="quick-tile" onClick={() => app.go({ name: 'collection', id: m.id })}>
-              <MixCover mix={m} size={64} className="quick-cover" />
-              <span className="quick-name">{m.title}</span>
-              <span
-                className="quick-play"
-                role="button"
-                aria-label={`Play ${m.title}`}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  app.playIds(m.trackIds, 0, m.title)
-                }}
-              >
-                <Icon name="play" size={16} />
-              </span>
-            </button>
-          ),
-        )}
+      <div className="z-greeting">
+        <span>{greeting}</span>
+        <h1>{name}.</h1>
       </div>
 
-      {sec.topPicks !== false && picks.length > 0 && (
-        <Section
-          title="Top Picks"
-          kicker="Picked from what you play and like, and it rotates each day"
-          onAction={() => app.go({ name: 'replay' })}
-          actionLabel="See Replay"
+      <section className="z-hero" aria-label="Featured">
+        {featureCover ? <img className="z-hero-bg" src={featureCover} alt="" /> : null}
+        <div className="z-hero-shade" />
+        <div className="z-hero-text">
+          <span className="z-hero-kicker">Featured</span>
+          <strong>{featureTitle}</strong>
+          <span>{featureSub}</span>
+        </div>
+        <button
+          type="button"
+          className="z-hero-play"
+          onClick={() => (featuredYt ? app.playYtList(yt, 0, 'Featured') : app.playIds(['neon-tide-01', 'neon-tide-02', 'neon-tide-03'], 0, 'Featured'))}
+          aria-label={`Play ${featureTitle}`}
         >
-          <TrackList
-            items={picks}
-            currentId={app.currentId}
-            isPlaying={app.isPlaying}
-            likedIds={app.liked}
-            onPlay={(i) => app.playIds(pickIds, i, 'Top Picks')}
-            onToggleLike={app.toggleLike}
-            onAdd={(t) => app.setAddTrackId(t.id)}
-            showCover
-          />
-        </Section>
-      )}
+          <Icon name="play" size={24} />
+        </button>
+      </section>
 
-      {sec.gacha !== false && (
-        <section className="section">
-          <GachaCard app={app} />
+      <section className="z-section">
+        <SecHead
+          title="Recently Played"
+          onAction={() => (recentReal.length ? app.go({ name: 'history' }) : app.go({ name: 'library' }))}
+          actionLabel="See all"
+        />
+        <div className="z-hrow">
+          {recent.map((t, i) => (
+            <Tile
+              key={t.id}
+              track={t}
+              app={app}
+              size={108}
+              onPlay={() => app.playIds(recentIds, i, 'Recently played')}
+              caption={t.album || artistNameOf(t)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="z-section">
+        <SecHead title="Made for You" onAction={() => app.go({ name: 'library' })} />
+        <div className="z-made-row">
+          <button type="button" className="z-made" onClick={() => app.go({ name: 'collection', id: daily.id })}>
+            <span className="z-made-art">
+              <MixCover mix={daily} size={92} />
+            </span>
+            <span className="z-made-text">
+              <strong>Daily Mix</strong>
+              <span>Your daily picks</span>
+            </span>
+            <span
+              className="z-made-play"
+              role="button"
+              aria-label="Play Daily Mix"
+              onClick={(e) => {
+                e.stopPropagation()
+                app.playIds(daily.trackIds, 0, daily.title)
+              }}
+            >
+              <Icon name="play" size={16} />
+            </span>
+          </button>
+          {mixes.slice(1).map((m) => (
+            <button key={m.id} type="button" className="z-mix-tile" onClick={() => app.go({ name: 'collection', id: m.id })}>
+              <MixCover mix={m} size={108} />
+              <strong>{m.title}</strong>
+              <span>{m.description}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {yt.length > 0 && (
+        <section className="z-section">
+          <SecHead title="From YouTube Music" actionLabel="Play all" onAction={() => app.playYtList(yt, 0, 'YouTube Music')} />
+          <div className="z-list">
+            {yt.slice(0, 6).map((t, i) => (
+              <YtSongRow key={t.id} track={t} app={app} onPlay={() => app.playYtList(yt, i, 'YouTube Music')} />
+            ))}
+          </div>
         </section>
       )}
 
-      {sec.mixes !== false && (
-        <Section title="Made for you" kicker="Mixes that fit your mood" onAction={() => app.go({ name: 'library' })}>
-          <div className="card-grid">
-            {mixes.map((m) => (
-              <MixCard key={m.id} mix={m} app={app} />
-            ))}
+      {picks.length > 0 && (
+        <section className="z-section">
+          <SecHead title="Top Picks" onAction={() => app.go({ name: 'replay' })} />
+          <div className="z-list z-tracklist-wrap">
+            <TrackList
+              items={picks}
+              currentId={app.currentId}
+              isPlaying={app.isPlaying}
+              likedIds={app.liked}
+              onPlay={(i) => app.playIds(picks.map((t) => t.id), i, 'Top Picks')}
+              onToggleLike={app.toggleLike}
+              onAdd={(t) => app.setAddTrackId(t.id)}
+              showCover
+              showAlbum={false}
+            />
           </div>
-        </Section>
+        </section>
       )}
 
-      {sec.recent !== false && recent.length > 0 && (
-        <Section title="Recently played" kicker="Pick up where you left off">
-          <TrackList
-            items={recent}
-            currentId={app.currentId}
-            isPlaying={app.isPlaying}
-            likedIds={app.liked}
-            onPlay={(i) => app.playIds(recent.map((t) => t.id), i, 'Recently played')}
-            onToggleLike={app.toggleLike}
-            onAdd={(t) => app.setAddTrackId(t.id)}
-            showCover
-          />
-        </Section>
-      )}
+      <section className="z-section">
+        <SecHead title="New Releases" onAction={() => app.go({ name: 'library' })} />
+        <div className="z-hrow">
+          {albums.map((a) => {
+            const artist = artists.find((x) => x.id === a.artistId)
+            return (
+              <button key={a.id} type="button" className="z-tile" onClick={() => app.go({ name: 'album', id: a.id })} aria-label={`Open album ${a.title}`}>
+                <span className="z-tile-art">
+                  <img className="z-tile-img" src={a.cover} alt="" loading="lazy" />
+                  <span
+                    className="z-tile-play"
+                    role="button"
+                    aria-label={`Play ${a.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      app.playIds(albumTracks(a.id).map((t) => t.id), 0, `Album · ${a.title}`)
+                    }}
+                  >
+                    <Icon name="play" size={16} />
+                  </span>
+                </span>
+                <span className="z-tile-title">{a.title}</span>
+                <span className="z-tile-sub">{artist ? artist.name : ''}</span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
 
-      {sec.newReleases !== false && (
-        <Section title="New releases" kicker="Fresh from the catalog" onAction={() => app.go({ name: 'library' })}>
-          <div className="card-grid">
-            {albums.map((a) => (
-              <AlbumCard key={a.id} album={a} app={app} />
-            ))}
-          </div>
-        </Section>
-      )}
-
-      {sec.artists !== false && (
-        <Section title="Artists" kicker="The people behind the sound">
-          <div className="card-grid">
-            {artists.map((a) => (
-              <ArtistCard key={a.id} artist={a} app={app} />
-            ))}
-          </div>
-        </Section>
-      )}
+      <section className="z-section">
+        <SecHead title="Artists" action={false} />
+        <div className="z-hrow">
+          {artists.map((a) => (
+            <button key={a.id} type="button" className="z-tile z-artist-tile" onClick={() => app.go({ name: 'artist', id: a.id })}>
+              <span className="z-tile-art z-artist-art" style={{ background: `linear-gradient(135deg, ${a.gradients[0]}, ${a.gradients[1]})` }}>
+                <span>{a.name.split(' ').map((w) => w[0]).join('').slice(0, 2)}</span>
+              </span>
+              <span className="z-tile-title">{a.name}</span>
+              <span className="z-tile-sub">Artist</span>
+            </button>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }
 
 /* ---------------------------------------------------------------- search */
 
+const SEARCH_CATS = [
+  { id: 'Songs', icon: 'note', tone: 'violet' },
+  { id: 'Artists', icon: 'mic', tone: 'green' },
+  { id: 'Albums', icon: 'library', tone: 'pink' },
+  { id: 'Playlists', icon: 'queue', tone: 'orange' },
+]
+
+const BROWSE = [
+  { id: 'Chill', q: 'chill songs', grad: 'linear-gradient(135deg, #1f5fa8 0%, #0b1e36 100%)' },
+  { id: 'Workout', q: 'workout songs', grad: 'linear-gradient(135deg, #b3244a 0%, #1a0a14 100%)' },
+  { id: 'Focus', q: 'focus music', grad: 'linear-gradient(135deg, #4c5a7a 0%, #141a26 100%)' },
+  { id: 'Party', q: 'party songs', grad: 'linear-gradient(135deg, #7a35c9 0%, #1c1036 100%)' },
+  { id: 'Late Night', q: 'late night songs', grad: 'linear-gradient(135deg, #182a52 0%, #070b16 100%)' },
+  { id: 'Lo-fi', q: 'lofi songs', grad: 'linear-gradient(135deg, #8a5a2b 0%, #1d1208 100%)' },
+]
+
 export function SearchView({ app }) {
   const { query, setQuery, results } = app.search
   const q = query.trim()
+  const [cat, setCat] = useState('Songs')
+  const [ytResults, setYtResults] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
   const inputRef = useRef(null)
-  const [focused, setFocused] = useState(false)
+
+  useEffect(() => {
+    if (!q || !app.hasNative) {
+      setYtResults([])
+      setBusy(false)
+      setErr('')
+      return undefined
+    }
+    let cancelled = false
+    setBusy(true)
+    setErr('')
+    const term =
+      cat === 'Songs' ? q : cat === 'Artists' ? `${q} artist` : cat === 'Albums' ? `${q} album` : `${q} playlist`
+    const timer = setTimeout(() => {
+      app
+        .searchYouTube(term, 24)
+        .then((list) => {
+          if (!cancelled) setYtResults(list)
+        })
+        .catch((e) => {
+          if (!cancelled) {
+            setYtResults([])
+            setErr((e && e.message) || 'YouTube Music search failed')
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setBusy(false)
+        })
+    }, 450)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [q, cat, app.hasNative, app.searchYouTube])
+
+  const trending = (app.ytHome && app.ytHome.length ? app.ytHome : tracks).slice(0, 6)
+  const trendingIsYt = !!(app.ytHome && app.ytHome.length)
 
   return (
-    <div className="view search">
-      <div className={`search-box ${focused ? 'focused' : ''}`}>
-        <Icon name="search" size={22} />
+    <div className="z-view">
+      <header className="z-page-head">
+        <h1>Search</h1>
+      </header>
+
+      <div className="z-search">
+        <Icon name="search" size={20} />
         <input
           ref={inputRef}
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          placeholder="Songs, albums, artists or genres"
+          placeholder="Search songs, artists..."
           aria-label="Search music"
+          autoComplete="off"
         />
-        {query && (
-          <button className="icon-btn" onClick={() => { setQuery(''); inputRef.current && inputRef.current.focus() }} aria-label="Clear search">
-            <Icon name="close" size={20} />
+        {query ? (
+          <button type="button" className="z-search-clear" onClick={() => { setQuery(''); inputRef.current && inputRef.current.focus() }} aria-label="Clear search">
+            <Icon name="close" size={18} />
           </button>
-        )}
+        ) : null}
+      </div>
+
+      <div className="z-cats" role="tablist" aria-label="Search type">
+        {SEARCH_CATS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            role="tab"
+            aria-selected={cat === c.id}
+            className={`z-cat ${cat === c.id ? 'active' : ''}`}
+            onClick={() => setCat(c.id)}
+          >
+            <span className={`z-cat-ic ${c.tone}`}>
+              <Icon name={c.icon} size={19} />
+            </span>
+            <span>{c.id}</span>
+          </button>
+        ))}
       </div>
 
       {!q ? (
         <>
-          <Section title="Browse all" kicker="Search by genre or start with a favorite">
-            <div className="genre-grid">
-              {genres.map((g) => (
-                <button
-                  key={g.id}
-                  className="genre-card"
-                  style={{ background: `linear-gradient(135deg, ${g.color}, rgba(0,0,0,0.55))` }}
-                  onClick={() => setQuery(g.id)}
-                >
-                  <span>{g.id}</span>
-                  <Icon name="note" size={28} />
+          <section className="z-section">
+            <SecHead title={trendingIsYt ? 'Trending on YouTube Music' : 'Trending'} action={false} />
+            <div className="z-list">
+              {trending.map((t, i) => (
+                <YtSongRow
+                  key={t.id}
+                  track={t}
+                  app={app}
+                  onPlay={() =>
+                    trendingIsYt
+                      ? app.playYtList(trending, i, 'YouTube Music')
+                      : app.playIds(trending.map((x) => x.id), i, 'Trending')
+                  }
+                />
+              ))}
+            </div>
+          </section>
+          <section className="z-section">
+            <SecHead title="Browse Categories" action={false} />
+            <div className="z-browse">
+              {BROWSE.map((b) => (
+                <button key={b.id} type="button" className="z-browse-card" style={{ background: b.grad }} onClick={() => { setCat('Songs'); setQuery(b.q) }}>
+                  <span>{b.id}</span>
                 </button>
               ))}
             </div>
-          </Section>
-          <Section title="All albums" kicker="Four original albums">
-            <div className="card-grid">
-              {albums.map((a) => (
-                <AlbumCard key={a.id} album={a} app={app} />
-              ))}
-            </div>
-          </Section>
+          </section>
         </>
-      ) : !results || (!results.tracks.length && !results.albums.length && !results.artists.length) ? (
-        <div className="empty-state">
-          <div className="panel-empty-art">
-            <Icon name="search" size={34} />
-          </div>
-          <h3>No results for “{q}”</h3>
-          <p className="muted">Try a song name, an artist, or a genre like lo-fi or synthwave.</p>
-        </div>
       ) : (
         <>
-          {results.tracks.length > 0 && (
-            <Section title="Songs" kicker={`${results.tracks.length} ${results.tracks.length === 1 ? 'result' : 'results'}`}>
-              <TrackList
-                items={results.tracks}
-                currentId={app.currentId}
-                isPlaying={app.isPlaying}
-                likedIds={app.liked}
-                onPlay={(i) => app.playIds(results.tracks.map((t) => t.id), i, 'Search')}
-                onToggleLike={app.toggleLike}
-                onAdd={(t) => app.setAddTrackId(t.id)}
-                showCover
+          {app.hasNative ? (
+            <section className="z-section">
+              <SecHead
+                title={busy ? 'Searching YouTube Music…' : `YouTube Music · ${cat}`}
+                actionLabel="Play all"
+                onAction={() => ytResults.length && app.playYtList(ytResults, 0, `Search · ${q}`)}
+                action={ytResults.length > 0}
               />
-            </Section>
+              {err ? <p className="z-note">{err}</p> : null}
+              {ytResults.length ? (
+                <div className="z-list">
+                  {ytResults.map((t, i) => (
+                    <YtSongRow key={t.id} track={t} app={app} onPlay={() => app.playYtList(ytResults, i, `Search · ${q}`)} />
+                  ))}
+                </div>
+              ) : !busy ? (
+                <p className="z-note">No YouTube Music songs found for “{q}”. Try another spelling.</p>
+              ) : null}
+            </section>
+          ) : (
+            <p className="z-note">
+              YouTube Music search uses InnerTubeX and runs in the Android app. This browser preview searches the songs
+              saved in the app.
+            </p>
           )}
-          {results.artists.length > 0 && (
-            <Section title="Artists">
-              <div className="card-grid">
-                {results.artists.map((a) => (
-                  <ArtistCard key={a.id} artist={a} app={app} />
+
+          {results && results.tracks.length > 0 && (
+            <section className="z-section">
+              <SecHead title="In your library" action={false} />
+              <div className="z-list">
+                {results.tracks.slice(0, 12).map((t, i) => (
+                  <YtSongRow
+                    key={t.id}
+                    track={t}
+                    app={app}
+                    onPlay={() => app.playIds(results.tracks.map((x) => x.id), i, 'Search')}
+                  />
                 ))}
               </div>
-            </Section>
+            </section>
           )}
-          {results.albums.length > 0 && (
-            <Section title="Albums">
-              <div className="card-grid">
+          {results && results.albums.length > 0 && (
+            <section className="z-section">
+              <SecHead title="Albums" action={false} />
+              <div className="z-hrow">
                 {results.albums.map((a) => (
-                  <AlbumCard key={a.id} album={a} app={app} />
+                  <button key={a.id} type="button" className="z-tile" onClick={() => app.go({ name: 'album', id: a.id })}>
+                    <span className="z-tile-art">
+                      <img className="z-tile-img" src={a.cover} alt="" loading="lazy" />
+                    </span>
+                    <span className="z-tile-title">{a.title}</span>
+                  </button>
                 ))}
               </div>
-            </Section>
+            </section>
           )}
+          {(!results || (!results.tracks.length && !results.albums.length && !results.artists.length)) && !ytResults.length && !busy && !app.hasNative ? (
+            <div className="z-empty">
+              <h3>No results for “{q}”</h3>
+              <p>Try a song name, an artist, or a genre like lo-fi or synthwave.</p>
+            </div>
+          ) : null}
         </>
       )}
     </div>
@@ -445,211 +627,240 @@ export function SearchView({ app }) {
 /* ---------------------------------------------------------------- library */
 
 export function LibraryView({ app }) {
-  const [filter, setFilter] = useState('all')
-  const chips = [
-    { id: 'all', label: 'All' },
-    { id: 'playlists', label: 'Playlists' },
-    { id: 'albums', label: 'Albums' },
-    { id: 'downloads', label: 'Downloads' },
-    { id: 'local', label: 'Local files' },
-  ]
-  const showPlaylists = filter === 'all' || filter === 'playlists'
-  const showAlbums = filter === 'all' || filter === 'albums'
-  const showLocal = filter === 'all' || filter === 'local'
-  const showDownloads = filter === 'all' || filter === 'downloads'
+  const [filter, setFilter] = useState('Playlists')
+  const chips = ['Playlists', 'Albums', 'Artists', 'Tracks']
+  const yt = app.ytHome || []
 
   return (
-    <div className="view library">
-      <div className="view-head">
-        <div>
-          <div className="section-kicker">Your Library</div>
-          <h1>Saved in this browser</h1>
+    <div className="z-view">
+      <header className="z-page-head">
+        <h1>Your Library</h1>
+        <div className="z-top-actions">
+          <BtnIcon name="search" onClick={() => app.go({ name: 'search' })} label="Search" />
+          <BtnIcon name="plus" onClick={() => app.createPlaylist()} label="New playlist" />
         </div>
-        <div className="view-head-actions">
-          <button className="btn ghost" onClick={() => app.openFilePicker()}>
-            <Icon name="upload" size={18} /> Import files
-          </button>
-          <button className="btn primary" onClick={() => app.createPlaylist()}>
-            <Icon name="plus" size={18} /> New playlist
-          </button>
-        </div>
-      </div>
+      </header>
 
-      <div className="chip-row filter-row">
+      <div className="z-chips" role="tablist" aria-label="Library filter">
         {chips.map((c) => (
           <button
-            key={c.id}
-            className={`chip ${filter === c.id ? 'active' : ''}`}
-            onClick={() => setFilter(c.id)}
-            aria-pressed={filter === c.id}
+            key={c}
+            type="button"
+            role="tab"
+            aria-selected={filter === c}
+            className={`z-chip ${filter === c ? 'active' : ''}`}
+            onClick={() => setFilter(c)}
           >
-            {c.label}
+            {c}
           </button>
         ))}
       </div>
 
-      {showPlaylists && (
-        <Section title="Playlists" kicker={`${app.liked.length} liked songs · ${app.playlists.length} ${app.playlists.length === 1 ? 'playlist' : 'playlists'}`}>
-          <div className="card-grid">
-            <div
-              className="card"
-              role="button"
-              tabIndex={0}
-              onClick={() => app.go({ name: 'collection', id: 'liked' })}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  app.go({ name: 'collection', id: 'liked' })
-                }
-              }}
-              aria-label="Open Liked Songs"
-            >
-              <div className="card-art liked-cover">
-                <Icon name="heartFilled" size={64} />
-                <button
-                  className="card-play"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    app.playIds(app.liked, 0, 'Liked Songs')
-                  }}
-                  aria-label="Play Liked Songs"
-                >
-                  <Icon name="play" size={20} />
-                </button>
-              </div>
-              <div className="card-title">Liked Songs</div>
-              <div className="card-sub">Playlist · {app.liked.length} songs</div>
-            </div>
+      {filter === 'Playlists' && (
+        <>
+          <div className="z-list z-lib-list">
+            <button type="button" className="z-lib-row" onClick={() => app.go({ name: 'collection', id: 'liked' })}>
+              <span className="z-lib-art z-liked-art">
+                <Icon name="heartFilled" size={24} />
+              </span>
+              <span className="z-row-text">
+                <strong>Liked Songs</strong>
+                <span>{app.liked.length} {app.liked.length === 1 ? 'song' : 'songs'}</span>
+              </span>
+              <span
+                className="z-row-play"
+                role="button"
+                aria-label="Play Liked Songs"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  app.playIds(app.liked, 0, 'Liked Songs')
+                }}
+              >
+                <Icon name="play" size={15} />
+              </span>
+            </button>
 
             {app.playlists.map((pl) => {
               const first = pl.trackIds.map((id) => app.byId[id]).find(Boolean)
               return (
-                <div
-                  key={pl.id}
-                  className="card"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => app.go({ name: 'collection', id: pl.id })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      app.go({ name: 'collection', id: pl.id })
-                    }
-                  }}
-                  aria-label={`Open playlist ${pl.name}`}
-                >
-                  <div className="card-art">
-                    {first ? (
-                      <TrackCover track={first} size={220} rounded={8} className="card-cover-img" />
-                    ) : (
-                      <div className="cover-fallback playlist-empty-cover">
-                        <Icon name="note" size={40} />
-                      </div>
-                    )}
-                    {pl.trackIds.length > 0 && (
-                      <button
-                        className="card-play"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          app.playIds(pl.trackIds, 0, `Playlist · ${pl.name}`)
-                        }}
-                        aria-label={`Play ${pl.name}`}
-                      >
-                        <Icon name="play" size={20} />
-                      </button>
-                    )}
-                  </div>
-                  <div className="card-title">{pl.name}</div>
-                  <div className="card-sub">
-                    Playlist · {pl.trackIds.length} {pl.trackIds.length === 1 ? 'song' : 'songs'}
-                  </div>
-                </div>
+                <button key={pl.id} type="button" className="z-lib-row" onClick={() => app.go({ name: 'collection', id: pl.id })}>
+                  {first ? (
+                    <TrackCover track={first} size={52} rounded={10} className="z-lib-art" />
+                  ) : (
+                    <span className="z-lib-art z-lib-fallback">
+                      <Icon name="note" size={22} />
+                    </span>
+                  )}
+                  <span className="z-row-text">
+                    <strong>{pl.name}</strong>
+                    <span>{pl.trackIds.length} {pl.trackIds.length === 1 ? 'song' : 'songs'}</span>
+                  </span>
+                  {pl.trackIds.length > 0 && (
+                    <span
+                      className="z-row-play"
+                      role="button"
+                      aria-label={`Play ${pl.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        app.playIds(pl.trackIds, 0, `Playlist · ${pl.name}`)
+                      }}
+                    >
+                      <Icon name="play" size={15} />
+                    </span>
+                  )}
+                </button>
               )
             })}
 
-            <button className="card card-new" onClick={() => app.createPlaylist()}>
-              <div className="card-art new-playlist-art">
-                <Icon name="plus" size={44} />
-              </div>
-              <div className="card-title">New playlist</div>
-              <div className="card-sub">Start a fresh collection</div>
+            <button type="button" className="z-lib-row z-lib-action" onClick={() => app.createPlaylist()}>
+              <span className="z-lib-art z-lib-fallback">
+                <Icon name="plus" size={22} />
+              </span>
+              <span className="z-row-text">
+                <strong>Create Playlist</strong>
+                <span>Start a fresh collection</span>
+              </span>
             </button>
+
+            <button type="button" className="z-lib-row z-lib-action" onClick={() => app.openFilePicker()}>
+              <span className="z-lib-art z-lib-fallback">
+                <Icon name="upload" size={20} />
+              </span>
+              <span className="z-row-text">
+                <strong>Import Playlist</strong>
+                <span>Add music files from this device</span>
+              </span>
+            </button>
+
+            <button type="button" className="z-lib-row z-lib-action" onClick={() => app.openSettings('addons')}>
+              <span className="z-lib-art z-lib-fallback">
+                <Icon name="puzzle" size={20} />
+              </span>
+              <span className="z-row-text">
+                <strong>Add-ons</strong>
+                <span>Lossless, hi-res and extra sources</span>
+              </span>
+            </button>
+
+            <button type="button" className="z-lib-row z-lib-action" onClick={() => app.go({ name: 'local' })}>
+              <span className="z-lib-art z-lib-fallback">
+                <Icon name="folder" size={20} />
+              </span>
+              <span className="z-row-text">
+                <strong>Local files</strong>
+                <span>{app.localTracks.length ? `${app.localTracks.length} tracks ready` : 'Play music from this device'}</span>
+              </span>
+            </button>
+
+            {app.downloadedTracks.length > 0 && (
+              <button type="button" className="z-lib-row z-lib-action" onClick={() => setFilter('Tracks')}>
+                <span className="z-lib-art z-lib-fallback">
+                  <Icon name="download" size={20} />
+                </span>
+                <span className="z-row-text">
+                  <strong>Downloads</strong>
+                  <span>{app.downloadedTracks.length} saved for offline play</span>
+                </span>
+              </button>
+            )}
           </div>
-        </Section>
+
+          {app.recentTracks.length > 0 && (
+            <section className="z-section">
+              <SecHead title="Recently Played" onAction={() => app.go({ name: 'history' })} />
+              <div className="z-hrow">
+                {app.recentTracks.slice(0, 8).map((t, i) => (
+                  <Tile
+                    key={t.id}
+                    track={t}
+                    app={app}
+                    size={108}
+                    onPlay={() => app.playIds(app.recentTracks.slice(0, 8).map((x) => x.id), i, 'Recently played')}
+                    caption={artistNameOf(t)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {yt.length > 0 && (
+            <section className="z-section">
+              <SecHead title="From YouTube Music" actionLabel="Play all" onAction={() => app.playYtList(yt, 0, 'YouTube Music')} />
+              <div className="z-list">
+                {yt.slice(0, 4).map((t, i) => (
+                  <YtSongRow key={t.id} track={t} app={app} onPlay={() => app.playYtList(yt, i, 'YouTube Music')} />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
-      {showDownloads && (
-        <Section
-          title="Downloads"
-          kicker={
-            app.downloadedTracks.length
-              ? `${app.downloadedTracks.length} ${app.downloadedTracks.length === 1 ? 'track' : 'tracks'} saved for offline play`
-              : 'Save tracks to play without a network'
-          }
-        >
-          {app.downloadedTracks.length ? (
+      {filter === 'Albums' && (
+        <section className="z-section">
+          <div className="z-hrow z-wrap">
+            {albums.map((a) => (
+              <button key={a.id} type="button" className="z-tile" onClick={() => app.go({ name: 'album', id: a.id })}>
+                <span className="z-tile-art">
+                  <img className="z-tile-img" src={a.cover} alt="" loading="lazy" />
+                </span>
+                <span className="z-tile-title">{a.title}</span>
+                <span className="z-tile-sub">{a.year}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {filter === 'Artists' && (
+        <section className="z-section">
+          <div className="z-hrow z-wrap">
+            {artists.map((a) => (
+              <button key={a.id} type="button" className="z-tile z-artist-tile" onClick={() => app.go({ name: 'artist', id: a.id })}>
+                <span className="z-tile-art z-artist-art" style={{ background: `linear-gradient(135deg, ${a.gradients[0]}, ${a.gradients[1]})` }}>
+                  <span>{a.name.split(' ').map((w) => w[0]).join('').slice(0, 2)}</span>
+                </span>
+                <span className="z-tile-title">{a.name}</span>
+                <span className="z-tile-sub">Artist</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {filter === 'Tracks' && (
+        <section className="z-section">
+          <div className="z-list z-tracklist-wrap">
+            {app.liked.length > 0 && (
+              <SecHead title="Liked Songs" actionLabel="Play" onAction={() => app.playIds(app.liked, 0, 'Liked Songs')} />
+            )}
             <TrackList
-              items={app.downloadedTracks}
+              items={app.liked.length ? app.liked.map((id) => app.byId[id]).filter(Boolean) : tracks}
               currentId={app.currentId}
               isPlaying={app.isPlaying}
               likedIds={app.liked}
-              onPlay={(i) => app.playIds(app.downloadedTracks.map((t) => t.id), i, 'Downloads')}
+              onPlay={(i) => {
+                const list = app.liked.length ? app.liked : tracks.map((t) => t.id)
+                app.playIds(list, i, 'Library')
+              }}
               onToggleLike={app.toggleLike}
               onAdd={(t) => app.setAddTrackId(t.id)}
               showCover
+              showAlbum={false}
             />
-          ) : (
-            <div className="local-banner">
-              <div className="local-banner-art">
-                <Icon name="download" size={28} />
-              </div>
-              <div className="local-banner-text">
-                <strong>No downloads yet</strong>
-                <span>Press the download arrow on any song. It is saved in this browser and plays offline.</span>
-              </div>
-              <div className="local-banner-actions">
-                <button className="btn primary" onClick={() => app.go({ name: 'search' })}>
-                  <Icon name="search" size={18} /> Find music
-                </button>
-              </div>
-            </div>
-          )}
-        </Section>
-      )}
-
-      {showLocal && (
-        <Section title="Local files" kicker="Play music from this device">
-          <div className="local-banner">
-            <div className="local-banner-art">
-              <Icon name="folder" size={30} />
-            </div>
-            <div className="local-banner-text">
-              <strong>{app.localTracks.length ? `${app.localTracks.length} local ${app.localTracks.length === 1 ? 'track' : 'tracks'} loaded` : 'Bring your own music'}</strong>
-              <span>Choose MP3, WAV, OGG, M4A or FLAC files. They play in the same player with queue, crossfade and equalizer.</span>
-            </div>
-            <div className="local-banner-actions">
-              {app.localTracks.length > 0 && (
-                <button className="btn ghost" onClick={() => app.go({ name: 'local' })}>
-                  Open
-                </button>
-              )}
-              <button className="btn primary" onClick={() => app.openFilePicker()} disabled={app.localBusy}>
-                <Icon name="upload" size={18} /> {app.localBusy ? 'Reading files…' : 'Choose files'}
-              </button>
-            </div>
           </div>
-          <p className="muted small local-note">Local files stay in this session only. They are not uploaded anywhere.</p>
-        </Section>
+        </section>
       )}
 
-      {showAlbums && (
-        <Section title="Albums" kicker="From the Zoitify catalog">
-          <div className="card-grid">
-            {albums.map((a) => (
-              <AlbumCard key={a.id} album={a} app={app} />
+      {app.addonTracks && app.addonTracks.length > 0 && filter === 'Tracks' && (
+        <section className="z-section">
+          <SecHead title="Add-on tracks" actionLabel="Play all" onAction={() => app.playIds(app.addonTracks.map((t) => t.id), 0, 'Add-ons')} />
+          <div className="z-list">
+            {app.addonTracks.map((t, i) => (
+              <YtSongRow key={t.id} track={t} app={app} onPlay={() => app.playIds(app.addonTracks.map((x) => x.id), i, 'Add-ons')} />
             ))}
           </div>
-        </Section>
+        </section>
       )}
     </div>
   )

@@ -7,6 +7,7 @@
 // using the Web Audio path.
 
 import { hasNativePlayback, bindNativeEvents, ZoitifyNative } from './nativePlayer'
+import { isLosslessQuality, qualityBadge } from './sources'
 
 export const EQ_BANDS = [
   { label: '60', type: 'lowshelf', freq: 60 },
@@ -462,25 +463,49 @@ export class AudioEngine {
 
   // "Stats for nerds": live details about the audio path.
   getStats() {
+    const info = this.streamInfo || {}
+    const q = info.quality || {}
     if (this.nativeActive) {
       const s = this.nativeState || {}
       const a = s.audio || {}
-      const info = this.streamInfo || {}
-      const q = info.quality || {}
+      const codec = (a.codecs || a.mimeType || q.codec || '').split('/').pop()
       const bitrate = a.bitrate > 0 ? a.bitrate : q.bitrate
       const sampleRate = a.sampleRate > 0 ? a.sampleRate : q.sampleRate
-      const codec = (a.codecs || a.mimeType || q.codec || '').split('/').pop()
+      const channels = a.channelCount > 0 ? a.channelCount : q.channels
+      const merged = {
+        codec: codec || q.codec || '',
+        bitrate,
+        sampleRate,
+        bitDepth: q.bitDepth,
+        channels,
+        lossless: q.lossless,
+        hires: q.hires,
+        dolbyAtmos: q.dolbyAtmos,
+      }
+      const lossless = isLosslessQuality({ ...merged, lossless: q.lossless })
+      const hires = q.hires === true || (lossless && (sampleRate > 48000 || Number(q.bitDepth) > 16))
+      const badge = qualityBadge({ ...merged, lossless: lossless || q.lossless, hires })
       const parts = [codec ? String(codec).toUpperCase() : 'audio']
+      if (q.bitDepth) parts.push(`${q.bitDepth}-bit`)
       if (bitrate > 0) parts.push(`${Math.round(bitrate / 1000)} kbps`)
       if (sampleRate > 0) parts.push(`${(sampleRate / 1000).toFixed(sampleRate % 1000 ? 1 : 0)} kHz`)
+      if (channels > 2) parts.push(`${channels} ch`)
       return {
         format: parts.join(' · '),
         engine: 'Media3 / ExoPlayer',
         source: info.source || '',
+        badge,
+        codec: codec ? String(codec).toUpperCase() : '',
+        bitrate: bitrate || 0,
+        bitDepth: q.bitDepth || 0,
+        sampleRate: sampleRate || null,
+        channels: channels || null,
+        lossless: lossless || q.lossless === true,
+        hires,
+        dolbyAtmos: q.dolbyAtmos === true,
+        declaredQuality: q.declared === true,
         webAudio: false,
         ctxState: 'native',
-        sampleRate: sampleRate || null,
-        channels: a.channelCount > 0 ? a.channelCount : null,
         baseLatency: null,
         outputLatency: null,
         bufferAhead: s.bufferedMs && s.positionMs ? Math.max(0, (s.bufferedMs - s.positionMs) / 1000) : 0,
@@ -508,15 +533,30 @@ export class AudioEngine {
     }
     const src = a.currentSrc || a.src || ''
     let format = 'none'
+    let ext = ''
     if (src) {
       const clean = src.split('?')[0]
-      const ext = (clean.match(/\.([a-z0-9]+)$/i) || [])[1] || ''
+      ext = (clean.match(/\.([a-z0-9]+)$/i) || [])[1] || ''
       const type = ext ? ext.toUpperCase() : 'audio'
       format = src.startsWith('blob:') ? `${type} (cached blob)` : ext ? `${type} · 128 kbps` : 'audio'
     }
+    const lossless = isLosslessQuality({ ...q, codec: q.codec || ext }) || /flac|wav|alac|aiff/i.test(ext)
+    const hires = q.hires === true || (lossless && Number(q.sampleRate) > 48000)
+    const badge = qualityBadge({ ...q, codec: q.codec || ext, lossless, hires })
     const ctx = this.ctx
     return {
       format,
+      badge,
+      engine: ctx ? 'Web Audio' : 'WebView audio element',
+      source: info.source || '',
+      codec: q.codec || (ext ? ext.toUpperCase() : ''),
+      bitrate: q.bitrate || 0,
+      bitDepth: q.bitDepth || 0,
+      sampleRate: q.sampleRate || null,
+      lossless,
+      hires,
+      dolbyAtmos: q.dolbyAtmos === true,
+      declaredQuality: q.declared === true,
       webAudio: !!ctx,
       ctxState: ctx ? ctx.state : 'off',
       sampleRate: ctx ? ctx.sampleRate : a.sampleRate || null,

@@ -111,3 +111,35 @@ Settings -> Add-ons: install from a link, paste JSON, or install the sample
 "Archive Gems". Each installed add-on shows its version, API version and track
 count, and has an enable/disable switch and a remove button. Disabled add-ons
 contribute no tracks.
+
+
+## Lossless, Hi-Res and Dolby Atmos (API v2)
+
+An add-on can declare the audio quality of each track. The app shows the
+declared values in the player's quality pill and Audio tab. It does not measure
+or verify them, so only declare what your source really serves.
+
+```json
+{
+  "title": "Song name",
+  "artist": "Artist",
+  "album": "Album",
+  "duration": 240,
+  "src": "https://example.com/song.flac",
+  "codec": "FLAC",
+  "bitDepth": 24,
+  "sampleRate": 96000,
+  "bitrate": 4608000,
+  "channels": 2,
+  "lossless": true,
+  "hires": true
+}
+```
+
+- `lossless: true` (or a codec such as FLAC, ALAC, WAV, PCM, APE, DSD) shows **Lossless**.
+- `hires: true`, or a lossless stream above 16-bit / 48 kHz, shows **Hi-Res Lossless**.
+- `dolbyAtmos: true` shows **Dolby Atmos**. Playback still depends on the
+  device decoder: if the phone cannot decode the stream, Media3/WebView reports
+  a playback error and the app does not pretend it played.
+- `bitDepth`, `sampleRate`, `bitrate`, `channels` and `codec` are shown in the
+  Audio tab with the label "declared by the add-on".

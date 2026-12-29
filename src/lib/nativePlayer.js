@@ -49,3 +49,13 @@ export async function nativeResolve(videoId) {
   if (!hasNativePlayback()) throw new Error('InnerTubeX stream resolution needs the Android app')
   return ZoitifyNative.innertubeResolve({ videoId })
 }
+
+// ABI of the installed APK, read from the small native library.
+export async function nativeAbiInfo() {
+  if (!hasNativePlayback()) return { abi: 'web' }
+  try {
+    return await ZoitifyNative.nativeAbi()
+  } catch (e) {
+    return { abi: 'unknown' }
+  }
+}

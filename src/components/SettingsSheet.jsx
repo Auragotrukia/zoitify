@@ -8,11 +8,21 @@ import { formatTime } from '../data/catalog'
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2]
 const SLEEP_CHOICES = [5, 15, 30, 45, 60]
 const TABS = [
-  { id: 'sound', label: 'Sound', icon: 'sliders' },
-  { id: 'look', label: 'Look', icon: 'sparkles' },
-  { id: 'connect', label: 'Connect', icon: 'link' },
+  { id: 'profile', label: 'Profile', icon: 'sliders' },
+  { id: 'sound', label: 'Playback', icon: 'note' },
+  { id: 'look', label: 'Appearance', icon: 'palette' },
+  { id: 'connect', label: 'Integrations', icon: 'link' },
   { id: 'addons', label: 'Add-ons', icon: 'puzzle' },
-  { id: 'data', label: 'Data', icon: 'download' },
+  { id: 'data', label: 'Privacy', icon: 'lock' },
+  { id: 'about', label: 'About', icon: 'note' },
+]
+const HUB_ROWS = [
+  { tab: 'look', label: 'Appearance', sub: 'Themes, colours, UI', icon: 'palette', tone: 'violet' },
+  { tab: 'sound', label: 'Playback', sub: 'Audio quality, crossfade', icon: 'note', tone: 'green' },
+  { tab: 'connect', label: 'Integrations', sub: 'Discord, Spotify, Last.fm', icon: 'link', tone: 'blue' },
+  { tab: 'addons', label: 'Add-ons', sub: 'Extend with add-ons', icon: 'puzzle', tone: 'pink' },
+  { tab: 'data', label: 'Privacy', sub: 'Data & permissions', icon: 'lock', tone: 'amber' },
+  { tab: 'about', label: 'About', sub: 'App info, version', icon: 'note', tone: 'blue' },
 ]
 const ACCENTS = [
   { id: '', name: 'Theme default', color: 'transparent' },
@@ -156,7 +166,10 @@ function downloadJson(filename, data) {
 
 export default function SettingsSheet(p) {
   const { settings, setSettings } = p
-  const [tab, setTab] = useState(p.initialTab || 'sound')
+  const [tab, setTab] = useState(p.initialTab || 'profile')
+  useEffect(() => {
+    if (p.initialTab) setTab(p.initialTab)
+  }, [p.initialTab])
   const [nerdTick, setNerdTick] = useState(0)
   const fileRef = useRef(null)
 
@@ -196,28 +209,52 @@ export default function SettingsSheet(p) {
   return (
     <div className="overlay" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && p.onClose()}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label="Settings">
-        <header className="sheet-head">
-          <h2>Settings</h2>
-          <button className="icon-btn" onClick={p.onClose} aria-label="Close settings">
+        <header className="sheet-head z-sheet-head">
+          {tab !== 'profile' && (
+            <button className="icon-btn z-sheet-back" onClick={() => setTab('profile')} aria-label="Back to settings">
+              <Icon name="chevronDown" size={24} className="flip" />
+            </button>
+          )}
+          <h2>{(TABS.find((t) => t.id === tab) || {}).label || 'Settings'}</h2>
+          <button className="icon-btn z-sheet-close" onClick={p.onClose} aria-label="Close settings">
             <Icon name="close" size={22} />
           </button>
         </header>
 
-        <div className="sheet-tabs" role="tablist" aria-label="Settings sections">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              className={`chip sheet-tab ${tab === t.id ? 'active' : ''}`}
-              onClick={() => setTab(t.id)}
-            >
-              <Icon name={t.icon} size={15} /> {t.label}
-            </button>
-          ))}
-        </div>
-
         <div className="sheet-body">
+          {tab === 'profile' && (
+            <div className="z-hub">
+              <div className="z-profile-card">
+                <span className="z-profile-avatar">
+                  <img src="/icon.svg" alt="" />
+                </span>
+                <span className="z-profile-text">
+                  <strong>{(settings && settings.profileName) || 'Yash'}</strong>
+                  <span>Settings &amp; account</span>
+                </span>
+                <span className="z-profile-crown" title="Ad-free">Free</span>
+              </div>
+              <div className="z-hub-list">
+                {HUB_ROWS.map((r) => (
+                  <button key={r.tab} type="button" className="z-hub-row" onClick={() => setTab(r.tab)}>
+                    <span className={`z-hub-ic ${r.tone}`}>
+                      <Icon name={r.icon} size={19} />
+                    </span>
+                    <span className="z-hub-text">
+                      <strong>{r.label}</strong>
+                      <span>{r.sub}</span>
+                    </span>
+                    <span className="z-hub-arrow" aria-hidden="true">›</span>
+                  </button>
+                ))}
+              </div>
+              <p className="z-hub-note">
+                YouTube Music search and stream playback use InnerTubeX. It is built in and always on. On Android,
+                streams play with Media3 in the background.
+              </p>
+            </div>
+          )}
+
           {tab === 'sound' && (
             <>
               <div className="adfree-banner">
@@ -685,23 +722,35 @@ export default function SettingsSheet(p) {
               </section>
 
               <section className="sheet-section">
-                <h3>About Zoitify</h3>
+                <h3>On this device</h3>
                 <p className="muted small about-text">
-                  Zoitify is an ad-free music player for Android. It has BitChord and Mochy-style features:
-                  crossfade and Automix, equalizer and Audio Lab, word-synced lyrics with an offset, sleep timer,
-                  Discord Rich Presence (local bridge or account token), Spotify login, YouTube Music token login,
-                  add-ons with playable songs, themes like Liquid Glass, a lock screen and notification player,
-                  Last.fm and ListenBrainz scrobbling with an offline queue, Replay stats and history, Top Picks and a
-                  gacha pick, player styles, home section control, local files and offline downloads.
-                </p>
-                <p className="muted small about-text">
-                  The built-in catalog is original demo music made for this project (see <code>scripts/synth.py</code>).
-                  Spotify and YouTube Music logins use your own accounts and stay on this device. Zoitify is not
-                  connected to or endorsed by Spotify, YouTube, BitChord or Mochy. Local files last until the app
-                  reloads. Everything else is saved on this device.
+                  Likes, playlists, history, downloads and settings stay in this browser or app storage. Some open-source
+                  music apps inspired parts of the feature set; Zoitify is an independent project and is not connected
+                  to or endorsed by Spotify, YouTube or any other player.
                 </p>
               </section>
             </>
+          )}
+
+          {tab === 'about' && (
+            <section className="sheet-section">
+              <h3>About Zoitify</h3>
+              <p className="muted small">
+                Version 3.2.0. Zoitify is an ad-free music player for Android with a native Media3 playback engine.
+                Build ABI: {p.nativeAbi || 'web'}.
+                It has YouTube Music search and playback (InnerTubeX), real songs from YouTube Music, add-on sources
+                for lossless, hi-res and extra streams, an Apple Music style now-playing screen with live codec info,
+                equalizer, word-synced lyrics, sleep timer, Discord Rich Presence, Spotify login, Last.fm and
+                ListenBrainz scrobbling, themes (Liquid Glass, Frost, AMOLED and more), accent colours, local files and
+                offline downloads.
+              </p>
+              <p className="muted small">
+                InnerTubeX is built in and always enabled. Add-ons are declarative JSON: they list tracks and stream
+                links, and never run code inside the app. Lossless, hi-res and Dolby Atmos labels come only from the
+                add-on that declares them for its stream. Spotify and YouTube Music logins use your own accounts and
+                stay on this device.
+              </p>
+            </section>
           )}
         </div>
       </div>

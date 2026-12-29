@@ -1,7 +1,8 @@
 // Add-ons add extra playable songs from stream URLs (for example public
-// domain music on the Internet Archive). An add-on is a small JSON manifest.
-// Streams must allow cross-origin playback (CORS) because the player runs the
-// audio through its equalizer graph.
+// domain music on the Internet Archive, or lossless / hi-res streams from a
+// provider you trust). An add-on is a small JSON manifest. Streams must allow
+// cross-origin playback (CORS) on the web, because the player runs the audio
+// through its equalizer graph. On Android, remote streams play in Media3.
 
 import { httpJson } from './http'
 
@@ -9,7 +10,7 @@ const KEY = 'zoitify:addons:v1'
 
 // Add-on interface version supported by this app. See docs/ADDONS.md.
 export const ADDON_API_VERSION = 2
-export const APP_VERSION = '3.1.0'
+export const APP_VERSION = '3.2.0'
 
 // Compare dotted versions ("1.2.0" > "1.10.0" is false): returns -1, 0 or 1.
 export function compareVersions(a, b) {
@@ -54,13 +55,25 @@ export const ADDON_EXAMPLE = JSON.stringify(
     version: '1.0.0',
     description: 'My own stream list',
     tracks: [
-      { title: 'Song name', artist: 'Artist', album: 'Album', duration: 180, src: 'https://example.com/song.mp3' },
+      {
+        title: 'Song name',
+        artist: 'Artist',
+        album: 'Album',
+        duration: 180,
+        src: 'https://example.com/song.flac',
+        codec: 'FLAC',
+        bitDepth: 24,
+        sampleRate: 96000,
+        channels: 2,
+        lossless: true,
+      },
     ],
   },
   null,
   2,
 )
 
+const positive = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0)
 const str = (v, max = 200) => (v == null ? '' : String(v).trim().slice(0, max))
 const slug = (v) =>
   str(v, 60)
@@ -98,6 +111,18 @@ export function normalizeManifest(input) {
     if (!/^https?:\/\//i.test(src)) return
     const title = str(t.title, 160) || `Track ${i + 1}`
     const artist = str(t.artist, 120) || 'Add-on'
+    // Audio quality is declared by the add-on. The app shows these values as
+    // declared metadata and never upgrades a stream to a better label by itself.
+    const codec = str(t.codec || t.aCodec, 24)
+    const container = str(t.container, 12)
+    const bitrate = positive(t.bitrate)
+    const sampleRate = positive(t.sampleRate)
+    const bitDepth = positive(t.bitDepth)
+    const channels = positive(t.channels)
+    const lossless = t.lossless === true || /flac|alac|wav|pcm|ape|dsd/i.test(`${codec} ${container}`)
+    const hires = t.hires === true || sampleRate > 48000 || bitDepth > 16
+    const dolbyAtmos = t.dolbyAtmos === true
+    const hasQuality = !!(codec || container || bitrate || sampleRate || bitDepth || channels || lossless || dolbyAtmos)
     tracks.push({
       title,
       artist,
@@ -105,6 +130,9 @@ export function normalizeManifest(input) {
       src,
       duration: Number.isFinite(Number(t.duration)) && Number(t.duration) > 0 ? Number(t.duration) : 0,
       cover: /^https?:\/\//i.test(str(t.cover, 1000)) ? str(t.cover, 1000) : '',
+      quality: hasQuality
+        ? { codec, container, bitrate, sampleRate, bitDepth, channels, lossless, hires, dolbyAtmos, declared: true }
+        : null,
     })
   })
   if (!tracks.length) throw new Error('No playable tracks found. Each track needs an http(s) "src".')
@@ -185,6 +213,7 @@ export function enabledAddonTracks(addons) {
         duration: t.duration || 0,
         src: t.src,
         cover: t.cover || '',
+        quality: t.quality || null,
         albumId: null,
         artistId: null,
         isAddon: true,

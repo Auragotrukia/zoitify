@@ -4,6 +4,7 @@ import App from './App'
 import './styles.css'
 import './zoitify.css'
 import './themes.css'
+import './apple.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -27,7 +27,7 @@ export function LyricsList({ track, currentTime, duration, onSeek, big = false, 
     <div className={`lyrics ${big ? 'lyrics-big' : ''}`} ref={containerRef}>
       {!lyrics.length ? (
         <div className="empty-note">
-          No lyrics for this track. Synced lyrics come with the Zoitify catalog; local files do not have them.
+          No lyrics found for this track. YouTube Music and add-on songs are looked up in LRCLIB; local files do not have lyrics.
         </div>
       ) : (
         <div className="lyrics-inner">

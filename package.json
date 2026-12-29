@@ -1,8 +1,8 @@
 {
   "name": "zoitify",
   "private": true,
-  "version": "3.1.0",
-  "description": "Zoitify: an ad-free Android music player with a native Media3 playback engine, InnerTubeX sources, add-ons and BitChord-style Discord presence.",
+  "version": "3.2.0",
+  "description": "Zoitify: an ad-free Android music player with a native Media3 playback engine, InnerTubeX sources, lossless add-ons, Discord Rich Presence and an Apple Music x Spotify style UI.",
   "license": "MIT",
   "type": "module",
   "scripts": {

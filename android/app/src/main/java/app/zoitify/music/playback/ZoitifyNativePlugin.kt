@@ -159,6 +159,13 @@ class ZoitifyNativePlugin : Plugin() {
         call.resolve(PlaybackBridge.freshState())
     }
 
+    @PluginMethod
+    fun nativeAbi(call: PluginCall) {
+        val ret = JSObject()
+        ret.put("abi", NativeInfo.abi())
+        call.resolve(ret)
+    }
+
     private fun runCommand(call: PluginCall, block: () -> JSObject) {
         try {
             call.resolve(block())

@@ -20,6 +20,8 @@ import {
 } from './lib/offline'
 import { UiContext } from './lib/uiContext'
 import { resolvePlayable } from './lib/sources'
+import { fetchLyrics } from './lib/lyrics'
+import { hasNativePlayback, nativeSearch, nativeAbiInfo } from './lib/nativePlayer'
 import { loadAddons, saveAddons, enabledAddonTracks, installAddon as addAddonTo } from './lib/addons'
 import {
   connectDiscordRpc,
@@ -34,7 +36,6 @@ import { isNative } from './lib/http'
 import { App as CapApp } from '@capacitor/app'
 import Icon from './components/Icons'
 import PlayerBar from './components/PlayerBar'
-import RightPanel from './components/RightPanel'
 import FullPlayer from './components/FullPlayer'
 import SettingsSheet from './components/SettingsSheet'
 import AddToPlaylistModal from './components/AddToPlaylistModal'
@@ -143,6 +144,10 @@ export default function App() {
   const [integrations, setIntegrations] = useState(loadIntegrations)
   const [presenceState, setPresenceState] = useState({ online: false, discord: false })
   const [addons, setAddons] = useState(loadAddons)
+  const [ytTracks, setYtTracks] = useState({})
+  const [ytHome, setYtHome] = useState([])
+  const [lyricsMap, setLyricsMap] = useState({})
+  const [nativeAbi, setNativeAbi] = useState('web')
   const [settingsTab, setSettingsTab] = useState('sound')
   const [localTracks, setLocalTracks] = useState([])
   const [localBusy, setLocalBusy] = useState(false)
@@ -229,8 +234,14 @@ export default function App() {
     localTracks.forEach((t) => {
       m[t.id] = t
     })
+    Object.values(ytTracks).forEach((t) => {
+      m[t.id] = t
+    })
+    Object.keys(lyricsMap).forEach((id) => {
+      if (m[id]) m[id] = { ...m[id], lyrics: lyricsMap[id] }
+    })
     return m
-  }, [localTracks, addonTracks])
+  }, [localTracks, addonTracks, ytTracks, lyricsMap])
 
   const allTracks = useMemo(() => [...tracks, ...addonTracks, ...localTracks], [addonTracks, localTracks])
   const currentId = queue.ids[queue.index] || null
@@ -459,7 +470,7 @@ export default function App() {
     integrations.presence.showQuality,
   ])
 
-  /* ------------------------------------------------------------ Discord token RPC (BitChord-style) */
+  /* ------------------------------------------------------------ Discord token RPC */
   useEffect(() => {
     const cfg = integrations.presence
     const tok = (integrations.discord && integrations.discord.token) || ''
@@ -676,6 +687,9 @@ export default function App() {
     [queue, byId, notify, pushRecent, playableSrc, settings.crossfade, settings.automix],
   )
 
+  const startQueueRef = useRef(() => {})
+  startQueueRef.current = startQueue
+
   const nextIndex = useCallback(
     (dir, wrapOverride) => {
       const { ids, index } = queue
@@ -773,6 +787,106 @@ export default function App() {
     }
     playIndex(n)
   }
+
+  /* ------------------------------------------------------------ YouTube Music (InnerTubeX) */
+  const rememberYtTracks = useCallback((list) => {
+    const mapped = (list || [])
+      .filter((r) => r && r.videoId)
+      .map((r) => ({
+        id: `yt:${r.videoId}`,
+        videoId: r.videoId,
+        title: r.title || 'YouTube Music track',
+        artist: r.artists || r.artist || 'YouTube Music',
+        album: r.album || '',
+        duration: Number(r.duration) || 0,
+        cover: r.thumbnail || r.art || '',
+        albumId: null,
+        artistId: null,
+        isYt: true,
+        lyrics: [],
+      }))
+    if (mapped.length) {
+      setYtTracks((prev) => {
+        const next = { ...prev }
+        mapped.forEach((t) => {
+          next[t.id] = t
+        })
+        return next
+      })
+    }
+    return mapped
+  }, [])
+
+  // Search YouTube Music through native InnerTubeX (Android app only).
+  const searchYouTube = useCallback(
+    async (q, limit = 20) => {
+      if (!hasNativePlayback()) throw new Error('YouTube Music search is only available in the Android app')
+      const raw = await nativeSearch(q, limit)
+      return rememberYtTracks(raw)
+    },
+    [rememberYtTracks],
+  )
+
+  const playYtList = useCallback(
+    async (list, index = 0, label = 'YouTube Music') => {
+      const mapped = rememberYtTracks(list)
+      if (!mapped.length) {
+        notify('No playable songs found')
+        return
+      }
+      const ids = mapped.map((t) => t.id)
+      startQueueRef.current(ids, index, label)
+    },
+    [rememberYtTracks, notify],
+  )
+
+  useEffect(() => {
+    if (!hasNativePlayback()) return undefined
+    let cancelled = false
+    nativeAbiInfo()
+      .then((r) => {
+        if (!cancelled && r && r.abi) setNativeAbi(r.abi)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Home: load a few real YouTube Music tracks on Android, so the app is never
+  // empty. InnerTubeX is built in and on by default; there is no switch for it.
+  useEffect(() => {
+    if (!hasNativePlayback()) return undefined
+    let cancelled = false
+    nativeSearch('top hits', 10)
+      .then((raw) => {
+        if (cancelled) return
+        const mapped = rememberYtTracks(raw)
+        if (mapped.length) setYtHome(mapped)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [rememberYtTracks])
+
+  // Synced lyrics for streamed tracks (YouTube Music / add-ons) from LRCLIB.
+  useEffect(() => {
+    if (!currentId) return undefined
+    const t = byId[currentId]
+    if (!t || t.isLocal || (t.lyrics && t.lyrics.length)) return undefined
+    let cancelled = false
+    fetchLyrics(t).then((lines) => {
+      if (!cancelled && lines && lines.length) {
+        setLyricsMap((prev) => (prev[currentId] ? prev : { ...prev, [currentId]: lines }))
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+    // Only the current track id drives the lookup; lyrics updates do not re-run it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId])
 
   /* ------------------------------------------------------------ lock screen / notification player */
   useEffect(() => {
@@ -1365,6 +1479,11 @@ export default function App() {
     search: { query, setQuery, results: searchResults },
     playIds,
     shufflePlay,
+    ytHome,
+    ytTracks,
+    searchYouTube,
+    playYtList,
+    hasNative: hasNativePlayback(),
     currentId,
     isPlaying,
     setAddTrackId,
@@ -1457,136 +1576,79 @@ export default function App() {
     },
     onToggleMute: () => setMuted((m) => !m),
     onShowPanel,
-    onOpenSettings: () => setShowSettings(true),
+    onOpenSettings: () => {
+      setSettingsTab('sound')
+      setShowSettings(true)
+    },
     onExpand: () => openFullPlayer(),
+  }
+
+  const openProfile = () => {
+    setSettingsTab('profile')
+    setShowSettings(true)
   }
 
   return (
     <UiContext.Provider value={uiValue}>
-      <div className="app">
-        <aside className="sidebar" aria-label="Main navigation">
-          <button className="brand" onClick={() => go({ name: 'home' })} aria-label="Zoitify home">
-            <span className="brand-mark has-logo">
-              <img src="/icon.svg" alt="" />
-            </span>
-            <span className="brand-name">Zoitify</span>
+      <div className="z-app">
+        <aside className="z-side" aria-label="Main navigation">
+          <button className="z-brand" onClick={() => go({ name: 'home' })} aria-label="Zoitify home">
+            Zoitify
           </button>
-
-          <nav className="side-nav">
-            <button className={`side-item nav ${view.name === 'home' ? 'active' : ''}`} onClick={() => go({ name: 'home' })}>
+          <nav className="z-side-nav">
+            <button className={`z-side-item ${view.name === 'home' ? 'active' : ''}`} onClick={() => go({ name: 'home' })}>
               <Icon name="home" size={20} /> Home
             </button>
-            <button className={`side-item nav ${view.name === 'search' ? 'active' : ''}`} onClick={() => go({ name: 'search' })}>
+            <button className={`z-side-item ${view.name === 'search' ? 'active' : ''}`} onClick={() => go({ name: 'search' })}>
               <Icon name="search" size={20} /> Search
             </button>
-            <button className={`side-item nav ${view.name === 'library' ? 'active' : ''}`} onClick={() => go({ name: 'library' })}>
+            <button className={`z-side-item ${view.name === 'library' || view.name === 'collection' || view.name === 'album' || view.name === 'artist' ? 'active' : ''}`} onClick={() => go({ name: 'library' })}>
               <Icon name="library" size={20} /> Your Library
             </button>
-            <button className={`side-item nav ${view.name === 'replay' ? 'active' : ''}`} onClick={() => go({ name: 'replay' })}>
-              <Icon name="chart" size={20} /> Replay
-            </button>
-            <button className={`side-item nav ${view.name === 'history' ? 'active' : ''}`} onClick={() => go({ name: 'history' })}>
-              <Icon name="clock" size={20} /> History
-            </button>
-            <button className={`side-item nav ${view.name === 'addons' ? 'active' : ''}`} onClick={() => go({ name: 'addons' })}>
-              <Icon name="puzzle" size={20} /> Add-ons
+            <button className="z-side-item" onClick={openProfile}>
+              <Icon name="sliders" size={20} /> Settings
             </button>
           </nav>
-
-          <div className="side-lib">
-            <div className="side-lib-head">Playlists</div>
-            <div className="side-lib-list">
+          <div className="z-side-head">Playlists</div>
+          <div className="z-side-list">
+            <button
+              className={`z-side-item small ${view.name === 'collection' && view.id === 'liked' ? 'active' : ''}`}
+              onClick={() => go({ name: 'collection', id: 'liked' })}
+            >
+              <span className="z-side-ic liked">
+                <Icon name="heartFilled" size={12} />
+              </span>
+              Liked Songs
+            </button>
+            {playlists.map((pl) => (
               <button
-                className={`side-item small ${view.name === 'collection' && view.id === 'liked' ? 'active' : ''}`}
-                onClick={() => go({ name: 'collection', id: 'liked' })}
+                key={pl.id}
+                className={`z-side-item small ${view.name === 'collection' && view.id === pl.id ? 'active' : ''}`}
+                onClick={() => go({ name: 'collection', id: pl.id })}
+                title={pl.name}
               >
-                <span className="side-cover liked-cover">
-                  <Icon name="heartFilled" size={13} />
+                <span className="z-side-ic">
+                  <Icon name="note" size={12} />
                 </span>
-                Liked Songs
+                <span className="z-side-label">{pl.name}</span>
               </button>
-              {playlists.map((pl) => (
-                <button
-                  key={pl.id}
-                  className={`side-item small ${view.name === 'collection' && view.id === pl.id ? 'active' : ''}`}
-                  onClick={() => go({ name: 'collection', id: pl.id })}
-                  title={pl.name}
-                >
-                  <span className="side-cover">
-                    <Icon name="note" size={13} />
-                  </span>
-                  <span className="side-label">{pl.name}</span>
-                </button>
-              ))}
-              <button className="side-item small" onClick={handleNewPlaylist}>
-                <span className="side-cover plain">
-                  <Icon name="plus" size={15} />
-                </span>
-                New playlist
-              </button>
-              <button className={`side-item small ${view.name === 'local' ? 'active' : ''}`} onClick={() => go({ name: 'local' })}>
-                <span className="side-cover plain">
-                  <Icon name="folder" size={13} />
-                </span>
-                Local files
-              </button>
-            </div>
-          </div>
-
-          <div className="side-promo">
-            <span className="side-promo-badge">
-              <Icon name="bolt" size={13} /> Ad-free
-            </span>
-            <strong>No ads. No account.</strong>
-            <span>No sign-up, no subscription. Just press play.</span>
+            ))}
+            <button className="z-side-item small" onClick={() => { setShowSettings(false); handleNewPlaylist() }}>
+              <span className="z-side-ic plain">
+                <Icon name="plus" size={14} />
+              </span>
+              Create playlist
+            </button>
           </div>
         </aside>
 
-        <main className="main" ref={mainRef} id="main">
-          <header className="topbar">
-            <div className="topbar-left">
-              <button className="brand mobile-brand" onClick={() => go({ name: 'home' })} aria-label="Zoitify home">
-                <span className="brand-mark has-logo">
-                  <img src="/icon.svg" alt="" />
-                </span>
-                <span className="brand-name">Zoitify</span>
-              </button>
-              {view.name !== 'home' && (
-                <button className="icon-btn back-btn" onClick={goBack} aria-label="Go back" title="Go back">
-                  <Icon name="chevronDown" size={22} className="flip" />
-                </button>
-              )}
-            </div>
-            <span className="pill brand-pill">
-              <Icon name="bolt" size={14} /> Ad-free · No account
-            </span>
-          </header>
+        <main className="z-main" ref={mainRef} id="main">
           {content}
         </main>
 
-        <RightPanel
-          panel={panel}
-          setPanel={setPanel}
-          track={currentTrack}
-          liked={isLiked}
-          onToggleLike={playerProps.onToggleLike}
-          currentTime={currentTime}
-          duration={duration}
-          isPlaying={isPlaying}
-          queue={queue}
-          currentId={currentId}
-          byId={byId}
-          onJump={jumpToQueueIndex}
-          onRemove={removeFromQueue}
-          onSeek={seek}
-          onExpand={() => openFullPlayer()}
-          go={go}
-          settings={settings}
-        />
-
         <PlayerBar {...playerProps} />
 
-        <nav className="mobile-nav" aria-label="Mobile navigation">
+        <nav className="z-tabbar" aria-label="Mobile navigation">
           <button className={view.name === 'home' ? 'active' : ''} onClick={() => go({ name: 'home' })}>
             <Icon name="home" size={22} />
             <span>Home</span>
@@ -1595,17 +1657,16 @@ export default function App() {
             <Icon name="search" size={22} />
             <span>Search</span>
           </button>
-          <button className={view.name === 'library' ? 'active' : ''} onClick={() => go({ name: 'library' })}>
+          <button
+            className={['library', 'collection', 'album', 'artist', 'local', 'addons'].includes(view.name) ? 'active' : ''}
+            onClick={() => go({ name: 'library' })}
+          >
             <Icon name="library" size={22} />
-            <span>Library</span>
+            <span>Your Library</span>
           </button>
-          <button className={view.name === 'replay' ? 'active' : ''} onClick={() => go({ name: 'replay' })}>
-            <Icon name="chart" size={22} />
-            <span>Replay</span>
-          </button>
-          <button className={view.name === 'history' ? 'active' : ''} onClick={() => go({ name: 'history' })}>
-            <Icon name="clock" size={22} />
-            <span>History</span>
+          <button className={showSettings && settingsTab === 'profile' ? 'active' : ''} onClick={openProfile}>
+            <Icon name="sliders" size={22} />
+            <span>Profile</span>
           </button>
         </nav>
 
@@ -1647,6 +1708,8 @@ export default function App() {
               setShowSettings(false)
               go({ name })
             }}
+            hasNative={hasNativePlayback()}
+            nativeAbi={nativeAbi}
           />
         )}
 
@@ -1678,7 +1741,7 @@ export default function App() {
             settings={settings}
             notify={notify}
             onClose={() => setFullPlayer(false)}
-            onOpenSettings={() => setShowSettings(true)}
+            onOpenSettings={playerProps.onOpenSettings}
             onToggleLike={playerProps.onToggleLike}
             onAdd={(t) => setAddTrackId(t.id)}
             onTogglePlay={togglePlay}
@@ -1694,7 +1757,7 @@ export default function App() {
         )}
 
         {toast && (
-          <div className="toast" role="status" key={toast.id}>
+          <div className="z-toast" role="status" key={toast.id}>
             {toast.msg}
           </div>
         )}

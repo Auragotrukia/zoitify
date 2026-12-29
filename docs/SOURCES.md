@@ -61,7 +61,7 @@ wrapper in `src/lib/nativePlayer.js`.
 
 - Project: **https://github.com/MetrolistGroup/innertubex** by MetrolistGroup
   (Kotlin Multiplatform library for YouTube's InnerTube APIs; licence
-  **GPL-3.0**; README lists Metrolist, BitChord, Vivi Music and others as users).
+  **GPL-3.0**; README lists Metrolist, Vivi Music and other open-source players as users).
 - Verified facts used here: search, player/browse, stream extraction
   (`YouTubeStreams.resolve` returning `PlayableStream.Direct` / `Hls` / `Sabr`),
   PO token minting on Android through `WebViewTokenProvider` (runs BotGuard in

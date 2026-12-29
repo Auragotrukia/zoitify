@@ -8,14 +8,34 @@ import { hasNativePlayback, nativeResolve } from './nativePlayer'
 
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0)
 
+export function isLosslessQuality(q) {
+  if (!q) return false
+  if (q.lossless === true) return true
+  return /flac|alac|wav|pcm|ape|dsd/i.test(`${q.codec || ''} ${q.mimeType || ''} ${q.container || ''}`)
+}
+
 export function formatQuality(q) {
   if (!q) return ''
   const parts = []
   if (q.codec) parts.push(String(q.codec).toUpperCase())
+  if (q.bitDepth) parts.push(`${q.bitDepth}-bit`)
   if (q.bitrate) parts.push(`${Math.round(q.bitrate / 1000)} kbps`)
   if (q.sampleRate) parts.push(`${(q.sampleRate / 1000).toFixed(q.sampleRate % 1000 ? 1 : 0)} kHz`)
+  if (q.channels) parts.push(q.channels === 2 ? 'stereo' : `${q.channels} ch`)
   if (q.client) parts.push(q.client)
   return parts.join(' · ')
+}
+
+// Short badge for the player: uses only facts from the stream or add-on.
+// Hi-Res = lossless above CD quality; Lossless = CD or better; otherwise Standard.
+export function qualityBadge(q) {
+  if (!q) return null
+  const lossless = isLosslessQuality(q)
+  const hires = q.hires === true || (lossless && (Number(q.sampleRate) > 48000 || Number(q.bitDepth) > 16))
+  if (q.dolbyAtmos) return 'Dolby Atmos'
+  if (hires) return 'Hi-Res Lossless'
+  if (lossless) return 'Lossless'
+  return null
 }
 
 export function bitrateLabel(bitrate) {
@@ -55,7 +75,7 @@ const PROVIDERS = [
       url: t.src,
       headers: {},
       source: t.addonName ? `Add-on: ${t.addonName}` : 'Add-on',
-      quality: null,
+      quality: t.quality || null,
     }),
   },
   {

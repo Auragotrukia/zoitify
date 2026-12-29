@@ -1,11 +1,10 @@
-// Token-based Discord Rich Presence, like BitChord.
+// Token-based Discord Rich Presence.
 //
 // Discord has no official API that lets a third-party app set a user's
 // presence. This connects to Discord's user gateway with the account's own
-// bearer token and announces itself as "Discord Android". That is the same
-// approach BitChord uses. It is unofficial, it can break at any time, and
-// Discord may treat it as a Terms of Service violation. The token stays on the
-// device and is sent only to Discord.
+// bearer token and announces itself as "Discord Android". It is unofficial, it
+// can break at any time, and Discord may treat it as a Terms of Service
+// violation. The token stays on the device and is sent only to Discord.
 
 import { httpJson } from './http'
 
