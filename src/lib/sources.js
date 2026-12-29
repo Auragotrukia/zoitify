@@ -79,6 +79,17 @@ const PROVIDERS = [
     }),
   },
   {
+    id: 'deezer',
+    label: 'Real song preview',
+    match: (t) => !!(t && t.previewUrl),
+    resolve: async (t) => ({
+      url: t.previewUrl,
+      headers: {},
+      source: 'Real song · 30 s preview',
+      quality: { codec: 'mp3', bitrate: 128000 },
+    }),
+  },
+  {
     id: 'catalog',
     label: 'Zoitify catalog',
     match: () => true,

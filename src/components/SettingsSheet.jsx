@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Icon from './Icons'
 import IntegrationsPanel from './IntegrationsPanel'
 import AddonsPanel from './AddonsPanel'
+import { DiscordAuthPage, SpotifyAuthPage } from './AccountAuth'
+import { getSpotify, subscribeSpotify } from '../lib/spotify'
+import { getUserIdentity } from '../lib/identity'
 import { EQ_BANDS, EQ_PRESETS } from '../lib/audio'
 import { formatTime } from '../data/catalog'
 
@@ -15,6 +18,8 @@ const TABS = [
   { id: 'addons', label: 'Add-ons', icon: 'puzzle' },
   { id: 'data', label: 'Privacy', icon: 'lock' },
   { id: 'about', label: 'About', icon: 'note' },
+  { id: 'discord', label: 'Discord', icon: 'discord' },
+  { id: 'spotify', label: 'Spotify', icon: 'note' },
 ]
 const HUB_ROWS = [
   { tab: 'look', label: 'Appearance', sub: 'Themes, colours, UI', icon: 'palette', tone: 'violet' },
@@ -172,6 +177,13 @@ export default function SettingsSheet(p) {
   }, [p.initialTab])
   const [nerdTick, setNerdTick] = useState(0)
   const fileRef = useRef(null)
+  const integrations = p.integrations || {}
+  const spSnap = useSyncExternalStore(subscribeSpotify, getSpotify)
+  const identity = getUserIdentity({ settings, integrations, spotify: spSnap })
+  const dc = integrations.discord || {}
+  const spProfile = spSnap.profile || {}
+  const discordOn = !!(dc.userId && dc.token)
+  const spotifyOn = !!(spSnap.accessToken || spSnap.refreshToken)
 
   useEffect(() => {
     if (tab !== 'sound') return undefined
@@ -226,14 +238,66 @@ export default function SettingsSheet(p) {
             <div className="z-hub">
               <div className="z-profile-card">
                 <span className="z-profile-avatar">
-                  <img src="/icon.svg" alt="" />
+                  {identity.avatar ? (
+                    <img src={identity.avatar} alt="" />
+                  ) : (
+                    <span className="z-avatar-letter big">{identity.name.slice(0, 1).toUpperCase()}</span>
+                  )}
                 </span>
                 <span className="z-profile-text">
-                  <strong>{(settings && settings.profileName) || 'Yash'}</strong>
-                  <span>Settings &amp; account</span>
+                  <strong>{identity.name}</strong>
+                  <span>{identity.sub}</span>
                 </span>
-                <span className="z-profile-crown" title="Ad-free">Free</span>
+                <span className="z-profile-crown">{identity.source || 'Guest'}</span>
               </div>
+
+              <div className="z-name-edit">
+                <label>
+                  <span>Display name</span>
+                  <input
+                    className="text-input"
+                    type="text"
+                    maxLength={40}
+                    placeholder={identity.discordName || identity.spotifyName || 'Your name'}
+                    value={settings.profileName || ''}
+                    onChange={(e) => setSettings((s) => ({ ...s, profileName: e.target.value }))}
+                    aria-label="Display name"
+                  />
+                </label>
+                <p>Shown on Home in the greeting. Leave it empty to use your Discord or Spotify name.</p>
+              </div>
+
+              <div className="z-account-strip">
+                <button
+                  type="button"
+                  className={`z-account-chip discord ${discordOn ? 'on' : ''}`}
+                  onClick={() => setTab('discord')}
+                >
+                  <span className="z-account-ic discord">
+                    <Icon name="discord" size={19} />
+                  </span>
+                  <span className="z-account-chip-text">
+                    <strong>Discord</strong>
+                    <em>{discordOn ? dc.globalName || dc.username || 'Connected' : 'Token sign-in · Rich Presence'}</em>
+                  </span>
+                  <span className="z-hub-arrow" aria-hidden="true">›</span>
+                </button>
+                <button
+                  type="button"
+                  className={`z-account-chip spotify ${spotifyOn ? 'on' : ''}`}
+                  onClick={() => setTab('spotify')}
+                >
+                  <span className="z-account-ic spotify">
+                    <Icon name="spotify" size={19} />
+                  </span>
+                  <span className="z-account-chip-text">
+                    <strong>Spotify</strong>
+                    <em>{spotifyOn ? spProfile.name || 'Connected' : 'Log in · send listens'}</em>
+                  </span>
+                  <span className="z-hub-arrow" aria-hidden="true">›</span>
+                </button>
+              </div>
+
               <div className="z-hub-list">
                 {HUB_ROWS.map((r) => (
                   <button key={r.tab} type="button" className="z-hub-row" onClick={() => setTab(r.tab)}>
@@ -253,6 +317,18 @@ export default function SettingsSheet(p) {
                 streams play with Media3 in the background.
               </p>
             </div>
+          )}
+
+          {tab === 'discord' && (
+            <DiscordAuthPage
+              integrations={p.integrations}
+              setIntegrations={p.setIntegrations}
+              notify={p.notify}
+            />
+          )}
+
+          {tab === 'spotify' && (
+            <SpotifyAuthPage notify={p.notify} onOpenView={p.onOpenView} />
           )}
 
           {tab === 'sound' && (
@@ -494,7 +570,7 @@ export default function SettingsSheet(p) {
                 <p className="muted small">Change the colors and surfaces of the whole app. Liquid Glass adds frosted, glossy panels.</p>
                 <div className="theme-grid" role="radiogroup" aria-label="App theme">
                   {THEMES.map((t) => {
-                    const active = (settings.theme || 'midnight') === t.id
+                    const active = (settings.theme || 'liquid-glass') === t.id
                     return (
                       <button
                         key={t.id}
@@ -625,25 +701,6 @@ export default function SettingsSheet(p) {
                 </div>
               </section>
 
-              <section className="sheet-section">
-                <h3>Home sections</h3>
-                <p className="muted small">Hide the shelves you never open. The rest of the app stays the same.</p>
-                <div className="chip-row">
-                  {HOME_SECTIONS.map((sec) => {
-                    const on = homeSections[sec.id] !== false
-                    return (
-                      <button
-                        key={sec.id}
-                        className={`chip ${on ? 'active' : ''}`}
-                        onClick={() => setHomeSection(sec.id, !on)}
-                        aria-pressed={on}
-                      >
-                        {sec.label}
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
             </>
           )}
 
@@ -655,6 +712,7 @@ export default function SettingsSheet(p) {
               notify={p.notify}
               onExportListens={p.onExportListens}
               onOpenView={p.onOpenView}
+              onOpenAuth={(next) => setTab(next)}
             />
           )}
 
@@ -736,7 +794,7 @@ export default function SettingsSheet(p) {
             <section className="sheet-section">
               <h3>About Zoitify</h3>
               <p className="muted small">
-                Version 3.2.0. Zoitify is an ad-free music player for Android with a native Media3 playback engine.
+                Version 3.3.0. Zoitify is an ad-free music player for Android with a native Media3 playback engine.
                 Build ABI: {p.nativeAbi || 'web'}.
                 It has YouTube Music search and playback (InnerTubeX), real songs from YouTube Music, add-on sources
                 for lossless, hi-res and extra streams, an Apple Music style now-playing screen with live codec info,

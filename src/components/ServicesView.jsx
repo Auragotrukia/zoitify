@@ -3,6 +3,8 @@ import Icon from './Icons'
 import TrackList from './TrackList'
 import { isNative, openExternal } from '../lib/http'
 import { hasNativePlayback, nativeSearch } from '../lib/nativePlayer'
+import { SAMPLE_ADDON, normalizeManifest } from '../lib/addons'
+import { qualityBadge } from '../lib/sources'
 import {
   createSpotifyPlayer,
   getSpotify,
@@ -32,88 +34,158 @@ export function AddonsView({ app }) {
   const all = app.addonTracks || []
   const enabled = addons.filter((a) => a.enabled !== false)
   const playableIds = all.map((t) => t.id)
+  const tagged = all.filter((t) => t.quality && qualityBadge(t.quality)).length
+
+  const installSample = () => {
+    try {
+      const m = normalizeManifest(SAMPLE_ADDON)
+      if (app.installAddon) app.installAddon(m)
+      if (app.notify) app.notify(`Add-on “${m.name}” installed with ${m.tracks.length} tracks`)
+    } catch (e) {
+      if (app.notify) app.notify((e && e.message) || 'Could not install the sample add-on')
+    }
+  }
 
   return (
-    <div className="view collection">
-      <header className="hero">
-        <div className="hero-art cover-fallback hero-cover-fallback">
-          <Icon name="puzzle" size={84} />
+    <div className="z-view z-addons-view">
+      <header className="z-page-head">
+        <div>
+          <span className="z-kicker">
+            <Icon name="puzzle" size={14} /> Add-ons
+          </span>
+          <h1>Add-ons</h1>
         </div>
-        <div className="hero-info">
-          <span className="hero-kicker">Add-ons</span>
-          <h1 className="hero-title">Add-ons</h1>
-          <p className="hero-artist-line">
-            Extra songs from stream links you add.{' '}
-            {all.length ? `${all.length} ${all.length === 1 ? 'track' : 'tracks'} ready.` : 'Nothing installed yet.'}
-          </p>
-          <div className="hero-actions">
-            {playableIds.length > 0 && (
-              <>
-                <button
-                  className="play-btn round"
-                  onClick={() => app.playIds(playableIds, 0, 'Add-ons')}
-                  aria-label="Play add-on tracks"
-                >
-                  <Icon name="play" size={24} />
-                </button>
-                <button className="btn ghost" onClick={() => app.shufflePlay(playableIds, 'Add-ons')}>
-                  <Icon name="shuffle" size={18} /> Shuffle
-                </button>
-              </>
-            )}
-            <button className="btn primary" onClick={() => app.openSettings('addons')}>
-              <Icon name="puzzle" size={18} /> Manage add-ons
-            </button>
-          </div>
+        <div className="z-top-actions">
+          <button type="button" className="z-chip active" onClick={() => app.openSettings('addons')}>
+            Manage
+          </button>
         </div>
       </header>
 
-      <div className="view-body">
-        {enabled.length ? (
-          enabled.map((a) => {
-            const trackIds = all.filter((t) => t.addonId === a.id).map((t) => t.id)
-            const items = trackIds.map((id) => app.byId[id]).filter(Boolean)
-            if (!items.length) return null
-            return (
-              <section className="section" key={a.id}>
-                <div className="section-head">
-                  <div>
-                    <div className="section-kicker">Add-on</div>
-                    <h2>{a.name}</h2>
-                  </div>
-                  <button className="text-btn" onClick={() => app.playIds(trackIds, 0, a.name)}>
-                    Play all
-                  </button>
-                </div>
-                <TrackList
-                  items={items}
-                  currentId={app.currentId}
-                  isPlaying={app.isPlaying}
-                  likedIds={app.liked}
-                  onPlay={(i) => app.playIds(trackIds, i, a.name)}
-                  onToggleLike={app.toggleLike}
-                  onAdd={(t) => app.setAddTrackId(t.id)}
-                  showAlbum={false}
-                />
-              </section>
-            )
-          })
-        ) : (
-          <div className="empty-state">
-            <div className="panel-empty-art">
-              <Icon name="puzzle" size={36} />
-            </div>
-            <h3>No add-ons yet</h3>
-            <p className="muted">
-              Install the sample add-on or paste your own stream list in Settings → Add-ons. Add-on tracks play in the
-              same player with crossfade, equalizer and lyrics controls.
-            </p>
-            <button className="btn primary" onClick={() => app.openSettings('addons')}>
-              <Icon name="puzzle" size={18} /> Manage add-ons
-            </button>
-          </div>
-        )}
+      <p className="z-addons-lead">
+        Extra streams for the same player: lossless, hi-res, Dolby Atmos and other links you add. InnerTubeX is built
+        in, always on, and needs no add-on.
+      </p>
+
+      <div className="z-addons-stats">
+        <span>
+          <strong>{enabled.length}</strong>
+          <em>{enabled.length === 1 ? 'add-on on' : 'add-ons on'}</em>
+        </span>
+        <span>
+          <strong>{all.length}</strong>
+          <em>{all.length === 1 ? 'track' : 'tracks'}</em>
+        </span>
+        <span>
+          <strong>{tagged}</strong>
+          <em>quality tagged</em>
+        </span>
       </div>
+
+      <div className="z-addons-actions">
+        {playableIds.length > 0 && (
+          <>
+            <button type="button" className="z-auth-btn primary" onClick={() => app.playIds(playableIds, 0, 'Add-ons')}>
+              <Icon name="play" size={17} /> Play all
+            </button>
+            <button type="button" className="z-auth-btn ghost" onClick={() => app.shufflePlay(playableIds, 'Add-ons')}>
+              <Icon name="shuffle" size={17} /> Shuffle
+            </button>
+          </>
+        )}
+        <button type="button" className="z-auth-btn ghost" onClick={installSample}>
+          <Icon name="plus" size={17} /> Add sample add-on
+        </button>
+        <button type="button" className="z-auth-btn ghost" onClick={() => app.openSettings('addons')}>
+          <Icon name="sliders" size={17} /> Install from JSON or link
+        </button>
+      </div>
+
+      {addons.length === 0 ? (
+        <div className="z-ai-empty">
+          <Icon name="puzzle" size={20} />
+          <div>
+            <strong>No add-ons yet</strong>
+            <span>Add the sample add-on, or paste your own stream list in Settings → Add-ons.</span>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="z-addons-grid">
+        {addons.map((a) => {
+          const trackIds = all.filter((t) => t.addonId === a.id).map((t) => t.id)
+          const items = trackIds.map((id) => app.byId[id]).filter(Boolean)
+          const badges = [...new Set((a.tracks || []).map((t) => t.quality && qualityBadge(t.quality)).filter(Boolean))]
+          const off = a.enabled === false
+          return (
+            <section className={`z-addon-card ${off ? 'off' : ''}`} key={a.id}>
+              <div className="z-addon-card-head">
+                <span className="z-addon-ic">
+                  <Icon name="puzzle" size={20} />
+                </span>
+                <div className="z-addon-card-text">
+                  <strong>{a.name}</strong>
+                  <span>
+                    v{a.version || '1.0.0'} · {(a.tracks || []).length} {(a.tracks || []).length === 1 ? 'track' : 'tracks'}
+                    {a.description ? ` · ${a.description}` : ''}
+                  </span>
+                  {badges.length > 0 && (
+                    <span className="z-addon-badges">
+                      {badges.map((b) => (
+                        <span className="z-qbadge" key={b}>
+                          {b}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={!off}
+                  aria-label={`Enable ${a.name}`}
+                  className={`switch ${!off ? 'on' : ''}`}
+                  onClick={() => app.toggleAddon(a.id, off)}
+                >
+                  <span className="switch-dot" />
+                </button>
+                <button
+                  type="button"
+                  className="z-icon-btn"
+                  onClick={() => app.removeAddon(a.id)}
+                  aria-label={`Remove ${a.name}`}
+                  title="Remove add-on"
+                >
+                  <Icon name="trash" size={17} />
+                </button>
+              </div>
+              {items.length > 0 ? (
+                <div className="z-list z-glass-list">
+                  <TrackList
+                    items={items}
+                    currentId={app.currentId}
+                    isPlaying={app.isPlaying}
+                    likedIds={app.liked}
+                    onPlay={(i) => app.playIds(trackIds, i, a.name)}
+                    onToggleLike={app.toggleLike}
+                    onAdd={(t) => app.setAddTrackId(t.id)}
+                    showAlbum={false}
+                  />
+                </div>
+              ) : (
+                <p className="z-note" style={{ margin: '8px 0 0' }}>
+                  This add-on has no tracks that match its filter. Check the stream links in its JSON.
+                </p>
+              )}
+            </section>
+          )
+        })}
+      </div>
+
+      <p className="z-note">
+        Lossless, Hi-Res and Dolby Atmos badges come from what the add-on declares for each stream. Zoitify shows the
+        label but does not verify it, and playback depends on your phone's audio decoder.
+      </p>
     </div>
   )
 }

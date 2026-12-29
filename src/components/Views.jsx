@@ -240,180 +240,211 @@ function SecHead({ title, action, actionLabel = 'See all', onAction }) {
 export function HomeView({ app }) {
   const hour = new Date().getHours()
   const greeting = hour < 5 ? 'Still up?' : hour < 12 ? 'Good morning,' : hour < 18 ? 'Good afternoon,' : 'Good evening,'
-  const name = (app.settings && app.settings.profileName) || 'Yash'
-  const yt = app.ytHome || []
-  const recentReal = (app.recentTracks || []).slice(0, 8)
-  const recent = recentReal.length ? recentReal : tracks.slice(0, 6)
-  const recentIds = recent.map((t) => t.id)
-  const picks = (app.topPicks || []).map((id) => app.byId[id]).filter(Boolean).slice(0, 6)
-  const featuredYt = yt[0]
-  const featureAlbum = albums[0]
-  const featureCover = featuredYt ? featuredYt.cover : featureAlbum.cover
-  const featureTitle = featuredYt ? featuredYt.title : 'Midnight Overdrive'
-  const featureSub = featuredYt ? artistNameOf(featuredYt) : 'Kairo Voss · Neon Tide'
-  const daily = mixes[0]
+  const name = String(app.userName || 'Guest').trim() || 'Guest'
+  const real = (app.ytHome || []).filter((t) => t && (t.videoId || t.previewUrl))
+  const seed = new Date().getDate() + hour
+  const rank = (t) => {
+    const s = `${t.id}:${seed}`
+    let h = 0
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0
+    return h
+  }
+  // AI Picks: a fresh order of real songs each day/hour, and sooner songs you
+  // played before. Real songs only: no demo catalog tracks on Home.
+  const aiPicks = [...real]
+    .map((t) => {
+      const played = (app.recentTracks || []).findIndex((r) => r && r.id === t.id)
+      return { t, score: rank(t) + (played >= 0 ? played * 350000 : 0) }
+    })
+    .sort((a, b) => a.score - b.score)
+    .map((x) => x.t)
+  const hero = aiPicks[0] || null
+  const aiIds = aiPicks.map((t) => t.id)
+  const recentReal = (app.recentTracks || [])
+    .filter((t) => t && (t.videoId || t.previewUrl || t.isReal || t.isYt))
+    .slice(0, 8)
+  const recentIds = recentReal.map((t) => t.id)
+  const topRows = aiPicks.slice(0, 9)
+  const moreTiles = aiPicks.slice(9, 20)
+  const loading = !!app.homeLoading
+  const failed = !loading && !real.length
 
   return (
-    <div className="z-view">
+    <div className="z-view z-home">
       <header className="z-topbar">
         <span className="z-wordmark">Zoitify</span>
         <div className="z-top-actions">
           <BtnIcon name="search" onClick={() => app.go({ name: 'search' })} label="Search" />
           <button type="button" className="z-avatar" onClick={() => app.openSettings('profile')} aria-label="Open profile and settings">
-            <img src="/icon.svg" alt="" />
+            {app.userAvatar ? (
+              <img src={app.userAvatar} alt="" />
+            ) : (
+              <span className="z-avatar-letter">{name.slice(0, 1).toUpperCase()}</span>
+            )}
           </button>
         </div>
       </header>
 
       <div className="z-greeting">
         <span>{greeting}</span>
-        <h1>{name}.</h1>
+        <h1>{name}</h1>
+        {app.userSub && app.userSub !== 'Not signed in' ? <em className="z-greeting-sub">{app.userSub}</em> : null}
       </div>
 
-      <section className="z-hero" aria-label="Featured">
-        {featureCover ? <img className="z-hero-bg" src={featureCover} alt="" /> : null}
-        <div className="z-hero-shade" />
-        <div className="z-hero-text">
-          <span className="z-hero-kicker">Featured</span>
-          <strong>{featureTitle}</strong>
-          <span>{featureSub}</span>
-        </div>
-        <button
-          type="button"
-          className="z-hero-play"
-          onClick={() => (featuredYt ? app.playYtList(yt, 0, 'Featured') : app.playIds(['neon-tide-01', 'neon-tide-02', 'neon-tide-03'], 0, 'Featured'))}
-          aria-label={`Play ${featureTitle}`}
-        >
-          <Icon name="play" size={24} />
-        </button>
-      </section>
-
-      <section className="z-section">
-        <SecHead
-          title="Recently Played"
-          onAction={() => (recentReal.length ? app.go({ name: 'history' }) : app.go({ name: 'library' }))}
-          actionLabel="See all"
-        />
-        <div className="z-hrow">
-          {recent.map((t, i) => (
-            <Tile
-              key={t.id}
-              track={t}
-              app={app}
-              size={108}
-              onPlay={() => app.playIds(recentIds, i, 'Recently played')}
-              caption={t.album || artistNameOf(t)}
-            />
-          ))}
-        </div>
-      </section>
-
-      <section className="z-section">
-        <SecHead title="Made for You" onAction={() => app.go({ name: 'library' })} />
-        <div className="z-made-row">
-          <button type="button" className="z-made" onClick={() => app.go({ name: 'collection', id: daily.id })}>
-            <span className="z-made-art">
-              <MixCover mix={daily} size={92} />
+      {hero ? (
+        <section className="z-hero z-hero-ai" aria-label="AI Pick">
+          {hero.cover ? <img className="z-hero-bg" src={hero.cover} alt="" /> : null}
+          <div className="z-hero-shade" />
+          <div className="z-hero-glow" aria-hidden="true" />
+          <div className="z-hero-text">
+            <span className="z-hero-kicker">
+              <Icon name="sparkles" size={13} /> AI Pick · For you
             </span>
-            <span className="z-made-text">
-              <strong>Daily Mix</strong>
-              <span>Your daily picks</span>
-            </span>
-            <span
-              className="z-made-play"
-              role="button"
-              aria-label="Play Daily Mix"
-              onClick={(e) => {
-                e.stopPropagation()
-                app.playIds(daily.trackIds, 0, daily.title)
-              }}
-            >
-              <Icon name="play" size={16} />
-            </span>
+            <strong>{hero.title}</strong>
+            <span>{artistNameOf(hero)}{hero.album ? ` · ${hero.album}` : ''}</span>
+          </div>
+          <button
+            type="button"
+            className="z-hero-play"
+            onClick={() => app.playYtList(aiPicks, 0, 'AI Picks')}
+            aria-label={`Play ${hero.title}`}
+          >
+            <Icon name="play" size={24} />
           </button>
-          {mixes.slice(1).map((m) => (
-            <button key={m.id} type="button" className="z-mix-tile" onClick={() => app.go({ name: 'collection', id: m.id })}>
-              <MixCover mix={m} size={108} />
-              <strong>{m.title}</strong>
-              <span>{m.description}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section className={`z-hero z-hero-ai z-hero-empty ${loading ? 'is-loading' : ''}`} aria-label="AI Picks">
+          <div className="z-hero-shade" />
+          <div className="z-hero-glow" aria-hidden="true" />
+          <div className="z-hero-text">
+            <span className="z-hero-kicker">
+              <Icon name="sparkles" size={13} /> AI Picks
+            </span>
+            <strong>{loading ? 'Finding songs for you…' : 'Find your next favourite song'}</strong>
+            <span>
+              {loading
+                ? (app.hasNative ? 'Asking YouTube Music through InnerTubeX' : 'Loading real songs')
+                : (app.realSongsError || 'Search for a song or artist to start your picks.')}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="z-hero-play"
+            onClick={() => app.go({ name: 'search' })}
+            aria-label="Open search"
+          >
+            <Icon name="search" size={22} />
+          </button>
+        </section>
+      )}
 
-      {yt.length > 0 && (
+      {failed ? (
+        <div className="z-ai-empty">
+          <Icon name="sparkles" size={20} />
+          <div>
+            <strong>AI Picks could not load real songs</strong>
+            <span>{app.realSongsError || 'Check your connection and try again.'}</span>
+          </div>
+          <button type="button" className="z-chip active" onClick={() => app.go({ name: 'search' })}>
+            Search
+          </button>
+        </div>
+      ) : null}
+
+      {loading && !real.length ? (
         <section className="z-section">
-          <SecHead title="From YouTube Music" actionLabel="Play all" onAction={() => app.playYtList(yt, 0, 'YouTube Music')} />
-          <div className="z-list">
-            {yt.slice(0, 6).map((t, i) => (
-              <YtSongRow key={t.id} track={t} app={app} onPlay={() => app.playYtList(yt, i, 'YouTube Music')} />
+          <SecHead title="AI Picks for You" action={false} />
+          <div className="z-hrow">
+            {[0, 1, 2, 3].map((i) => (
+              <span className="z-skeleton-tile" key={i}>
+                <i />
+                <b />
+                <em />
+              </span>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {topRows.length > 0 && (
+        <section className="z-section">
+          <SecHead
+            title="AI Picks for You"
+            actionLabel="Play all"
+            onAction={() => app.playYtList(aiPicks, 0, 'AI Picks')}
+          />
+          <div className="z-hrow">
+            {topRows.map((t, i) => (
+              <Tile
+                key={t.id}
+                track={t}
+                app={app}
+                size={116}
+                onPlay={() => app.playYtList(aiPicks, aiIds.indexOf(t.id) >= 0 ? aiIds.indexOf(t.id) : i, 'AI Picks')}
+                caption={artistNameOf(t)}
+              />
             ))}
           </div>
         </section>
       )}
 
-      {picks.length > 0 && (
+      {recentReal.length > 0 && (
         <section className="z-section">
-          <SecHead title="Top Picks" onAction={() => app.go({ name: 'replay' })} />
-          <div className="z-list z-tracklist-wrap">
-            <TrackList
-              items={picks}
-              currentId={app.currentId}
-              isPlaying={app.isPlaying}
-              likedIds={app.liked}
-              onPlay={(i) => app.playIds(picks.map((t) => t.id), i, 'Top Picks')}
-              onToggleLike={app.toggleLike}
-              onAdd={(t) => app.setAddTrackId(t.id)}
-              showCover
-              showAlbum={false}
-            />
+          <SecHead title="Recently Played" onAction={() => app.go({ name: 'history' })} actionLabel="See all" />
+          <div className="z-hrow">
+            {recentReal.map((t, i) => (
+              <Tile
+                key={t.id}
+                track={t}
+                app={app}
+                size={108}
+                onPlay={() => app.playYtList(recentReal, i, 'Recently played')}
+                caption={t.album || artistNameOf(t)}
+              />
+            ))}
           </div>
         </section>
       )}
 
-      <section className="z-section">
-        <SecHead title="New Releases" onAction={() => app.go({ name: 'library' })} />
-        <div className="z-hrow">
-          {albums.map((a) => {
-            const artist = artists.find((x) => x.id === a.artistId)
-            return (
-              <button key={a.id} type="button" className="z-tile" onClick={() => app.go({ name: 'album', id: a.id })} aria-label={`Open album ${a.title}`}>
-                <span className="z-tile-art">
-                  <img className="z-tile-img" src={a.cover} alt="" loading="lazy" />
-                  <span
-                    className="z-tile-play"
-                    role="button"
-                    aria-label={`Play ${a.title}`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      app.playIds(albumTracks(a.id).map((t) => t.id), 0, `Album · ${a.title}`)
-                    }}
-                  >
-                    <Icon name="play" size={16} />
-                  </span>
-                </span>
-                <span className="z-tile-title">{a.title}</span>
-                <span className="z-tile-sub">{artist ? artist.name : ''}</span>
-              </button>
-            )
-          })}
-        </div>
-      </section>
+      {real.length > 0 && (
+        <section className="z-section">
+          <SecHead
+            title={app.hasNative ? 'From YouTube Music' : 'Trending songs'}
+            actionLabel="Play all"
+            onAction={() => app.playYtList(aiPicks, 0, app.hasNative ? 'YouTube Music' : 'Real songs')}
+          />
+          <div className="z-list z-glass-list">
+            {aiPicks.slice(0, 7).map((t, i) => (
+              <YtSongRow key={t.id} track={t} app={app} onPlay={() => app.playYtList(aiPicks, i, app.hasNative ? 'YouTube Music' : 'Real songs')} />
+            ))}
+          </div>
+        </section>
+      )}
 
-      <section className="z-section">
-        <SecHead title="Artists" action={false} />
-        <div className="z-hrow">
-          {artists.map((a) => (
-            <button key={a.id} type="button" className="z-tile z-artist-tile" onClick={() => app.go({ name: 'artist', id: a.id })}>
-              <span className="z-tile-art z-artist-art" style={{ background: `linear-gradient(135deg, ${a.gradients[0]}, ${a.gradients[1]})` }}>
-                <span>{a.name.split(' ').map((w) => w[0]).join('').slice(0, 2)}</span>
-              </span>
-              <span className="z-tile-title">{a.name}</span>
-              <span className="z-tile-sub">Artist</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {moreTiles.length > 0 && (
+        <section className="z-section">
+          <SecHead title="More to explore" action={false} />
+          <div className="z-hrow">
+            {moreTiles.map((t) => (
+              <Tile
+                key={t.id}
+                track={t}
+                app={app}
+                size={108}
+                onPlay={() => app.playYtList(aiPicks, aiIds.indexOf(t.id), 'AI Picks')}
+                caption={artistNameOf(t)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {real.length > 0 && !app.hasNative ? (
+        <p className="z-note z-home-note">
+          Real songs in this browser use 30-second previews. In the Android app, the same songs play in full through
+          InnerTubeX.
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -446,7 +477,7 @@ export function SearchView({ app }) {
   const inputRef = useRef(null)
 
   useEffect(() => {
-    if (!q || !app.hasNative) {
+    if (!q) {
       setYtResults([])
       setBusy(false)
       setErr('')
@@ -477,10 +508,9 @@ export function SearchView({ app }) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [q, cat, app.hasNative, app.searchYouTube])
+  }, [q, cat, app.searchYouTube])
 
-  const trending = (app.ytHome && app.ytHome.length ? app.ytHome : tracks).slice(0, 6)
-  const trendingIsYt = !!(app.ytHome && app.ytHome.length)
+  const trending = (app.ytHome || []).slice(0, 6)
 
   return (
     <div className="z-view">
@@ -526,23 +556,21 @@ export function SearchView({ app }) {
 
       {!q ? (
         <>
-          <section className="z-section">
-            <SecHead title={trendingIsYt ? 'Trending on YouTube Music' : 'Trending'} action={false} />
-            <div className="z-list">
-              {trending.map((t, i) => (
-                <YtSongRow
-                  key={t.id}
-                  track={t}
-                  app={app}
-                  onPlay={() =>
-                    trendingIsYt
-                      ? app.playYtList(trending, i, 'YouTube Music')
-                      : app.playIds(trending.map((x) => x.id), i, 'Trending')
-                  }
-                />
-              ))}
-            </div>
-          </section>
+          {trending.length > 0 && (
+            <section className="z-section">
+              <SecHead title={app.hasNative ? 'Trending on YouTube Music' : 'Trending songs'} action={false} />
+              <div className="z-list">
+                {trending.map((t, i) => (
+                  <YtSongRow
+                    key={t.id}
+                    track={t}
+                    app={app}
+                    onPlay={() => app.playYtList(trending, i, app.hasNative ? 'YouTube Music' : 'Real songs')}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
           <section className="z-section">
             <SecHead title="Browse Categories" action={false} />
             <div className="z-browse">
@@ -556,31 +584,30 @@ export function SearchView({ app }) {
         </>
       ) : (
         <>
-          {app.hasNative ? (
-            <section className="z-section">
-              <SecHead
-                title={busy ? 'Searching YouTube Music…' : `YouTube Music · ${cat}`}
-                actionLabel="Play all"
-                onAction={() => ytResults.length && app.playYtList(ytResults, 0, `Search · ${q}`)}
-                action={ytResults.length > 0}
-              />
-              {err ? <p className="z-note">{err}</p> : null}
-              {ytResults.length ? (
-                <div className="z-list">
-                  {ytResults.map((t, i) => (
-                    <YtSongRow key={t.id} track={t} app={app} onPlay={() => app.playYtList(ytResults, i, `Search · ${q}`)} />
-                  ))}
-                </div>
-              ) : !busy ? (
-                <p className="z-note">No YouTube Music songs found for “{q}”. Try another spelling.</p>
-              ) : null}
-            </section>
-          ) : (
-            <p className="z-note">
-              YouTube Music search uses InnerTubeX and runs in the Android app. This browser preview searches the songs
-              saved in the app.
-            </p>
-          )}
+          <section className="z-section">
+            <SecHead
+              title={busy ? 'Searching…' : `${cat} · Real songs`}
+              actionLabel="Play all"
+              onAction={() => ytResults.length && app.playYtList(ytResults, 0, `Search · ${q}`)}
+              action={ytResults.length > 0}
+            />
+            {err ? <p className="z-note">{err}</p> : null}
+            {ytResults.length ? (
+              <div className="z-list z-glass-list">
+                {ytResults.map((t, i) => (
+                  <YtSongRow key={t.id} track={t} app={app} onPlay={() => app.playYtList(ytResults, i, `Search · ${q}`)} />
+                ))}
+              </div>
+            ) : !busy ? (
+              <p className="z-note">No songs found for “{q}”. Try another spelling.</p>
+            ) : null}
+            {!app.hasNative && ytResults.length ? (
+              <p className="z-note">
+                In this browser, real songs play as 30-second previews. The Android app plays full songs through
+                InnerTubeX.
+              </p>
+            ) : null}
+          </section>
 
           {results && results.tracks.length > 0 && (
             <section className="z-section">
@@ -612,7 +639,7 @@ export function SearchView({ app }) {
               </div>
             </section>
           )}
-          {(!results || (!results.tracks.length && !results.albums.length && !results.artists.length)) && !ytResults.length && !busy && !app.hasNative ? (
+          {(!results || (!results.tracks.length && !results.albums.length && !results.artists.length)) && !ytResults.length && !busy ? (
             <div className="z-empty">
               <h3>No results for “{q}”</h3>
               <p>Try a song name, an artist, or a genre like lo-fi or synthwave.</p>

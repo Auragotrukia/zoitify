@@ -10,7 +10,7 @@ const KEY = 'zoitify:addons:v1'
 
 // Add-on interface version supported by this app. See docs/ADDONS.md.
 export const ADDON_API_VERSION = 2
-export const APP_VERSION = '3.2.0'
+export const APP_VERSION = '3.3.0'
 
 // Compare dotted versions ("1.2.0" > "1.10.0" is false): returns -1, 0 or 1.
 export function compareVersions(a, b) {

@@ -3,7 +3,7 @@ import Icon from './Icons'
 import { TrackCover } from './TrackList'
 import { albumOf, artistNameOf } from '../data/catalog'
 
-export function LyricsList({ track, currentTime, duration, onSeek, big = false, wordSync = true, offset = 0 }) {
+export function LyricsList({ track, currentTime, duration, onSeek, big = false, wordSync = true, offset = 0, loading = false }) {
   const lyrics = track?.lyrics || []
   const containerRef = useRef(null)
   const lineRefs = useRef([])
@@ -26,9 +26,16 @@ export function LyricsList({ track, currentTime, duration, onSeek, big = false, 
   return (
     <div className={`lyrics ${big ? 'lyrics-big' : ''}`} ref={containerRef}>
       {!lyrics.length ? (
-        <div className="empty-note">
-          No lyrics found for this track. YouTube Music and add-on songs are looked up in LRCLIB; local files do not have lyrics.
-        </div>
+        loading ? (
+          <div className="empty-note z-lyrics-loading">
+            <span className="z-lyrics-dot" aria-hidden="true" />
+            Looking up lyrics for “{track.title}”…
+          </div>
+        ) : (
+          <div className="empty-note">
+            No lyrics found for this track. YouTube Music and add-on songs are looked up in LRCLIB; local files do not have lyrics.
+          </div>
+        )
       ) : (
         <div className="lyrics-inner">
           <div className="lyrics-head">

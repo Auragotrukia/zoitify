@@ -168,6 +168,16 @@ export default function FullPlayer(p) {
                 {badge && stats.format ? <em> · {stats.format}</em> : null}
               </button>
               <span className="z-fp-source">{stats && stats.source ? stats.source : ''}</span>
+              {p.spotifyConnected ? (
+                <button
+                  type="button"
+                  className="z-fp-send"
+                  onClick={() => p.onSendSpotify && p.onSendSpotify()}
+                  title="Add this song to your Spotify playlist Zoitify Listens"
+                >
+                  <Icon name="spotify" size={14} /> Send to Spotify
+                </button>
+              ) : null}
             </div>
 
             <div className="z-fp-tools">
@@ -207,6 +217,7 @@ export default function FullPlayer(p) {
                   onSeek={p.onSeek}
                   wordSync={s.wordLyrics !== false}
                   offset={s.lyricOffset || 0}
+                  loading={!!p.lyricsLoading}
                 />
               )}
               {tab === 'queue' && (

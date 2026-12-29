@@ -1785,3 +1785,1146 @@ body {
   -webkit-backdrop-filter: blur(26px) saturate(160%);
   backdrop-filter: blur(26px) saturate(160%);
 }
+/* ================================================================ Zoitify 3.3
+   Liquid Glass look by default, account login pages, AI Picks on Home and
+   overflow fixes so long text never leaves the screen. */
+
+[data-theme='liquid-glass'] {
+  --z-bg: #060a18;
+  --z-surface: rgba(255, 255, 255, 0.075);
+  --z-surface-2: rgba(255, 255, 255, 0.12);
+  --z-surface-3: rgba(255, 255, 255, 0.18);
+  --z-text: #f4f7ff;
+  --z-muted: rgba(220, 231, 255, 0.68);
+  --z-border: rgba(255, 255, 255, 0.16);
+  --accent: #7df3d2;
+  --accent-ink: #04241d;
+}
+[data-theme='liquid-glass'] body,
+[data-theme='liquid-glass'] .z-app {
+  background:
+    radial-gradient(1100px 700px at 6% -8%, rgba(88, 60, 235, 0.85) 0%, transparent 56%),
+    radial-gradient(900px 650px at 102% 2%, rgba(10, 168, 160, 0.7) 0%, transparent 52%),
+    radial-gradient(900px 760px at 48% 112%, rgba(255, 84, 150, 0.5) 0%, transparent 56%),
+    #060a18;
+  background-attachment: fixed;
+}
+[data-theme='liquid-glass'] .z-main {
+  background: transparent;
+}
+[data-theme='liquid-glass'] .z-side {
+  background: rgba(8, 12, 28, 0.62);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+}
+[data-theme='liquid-glass'] .z-tabbar {
+  background: rgba(10, 15, 34, 0.58);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+}
+[data-theme='liquid-glass'] .z-player {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 20px 44px rgba(2, 6, 20, 0.5);
+}
+[data-theme='liquid-glass'] .sheet {
+  background: rgba(9, 13, 30, 0.72);
+  -webkit-backdrop-filter: blur(34px) saturate(180%);
+  backdrop-filter: blur(34px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+[data-theme='liquid-glass'] .sheet-section,
+[data-theme='liquid-glass'] .int-card,
+[data-theme='liquid-glass'] .z-profile-card,
+[data-theme='liquid-glass'] .z-hub-list,
+[data-theme='liquid-glass'] .z-name-edit,
+[data-theme='liquid-glass'] .theme-card,
+[data-theme='liquid-glass'] .z-auth-card,
+[data-theme='liquid-glass'] .z-account-card,
+[data-theme='liquid-glass'] .z-addon-card,
+[data-theme='liquid-glass'] .z-ai-empty,
+[data-theme='liquid-glass'] .z-glass-list,
+[data-theme='liquid-glass'] .z-made {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.125), rgba(255, 255, 255, 0.045));
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 16px 36px rgba(2, 6, 20, 0.26);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+[data-theme='liquid-glass'] .z-hub-row:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+[data-theme='liquid-glass'] .z-tile-art {
+  box-shadow: 0 12px 26px rgba(2, 6, 20, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+[data-theme='liquid-glass'] .z-fullplayer {
+  background:
+    radial-gradient(900px 620px at 12% -10%, rgba(92, 62, 240, 0.6) 0%, transparent 58%),
+    radial-gradient(820px 620px at 100% 8%, rgba(10, 170, 160, 0.45) 0%, transparent 55%),
+    radial-gradient(760px 620px at 50% 112%, rgba(255, 84, 150, 0.34) 0%, transparent 58%),
+    #060a18;
+}
+[data-theme='liquid-glass'] .z-toast {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0a0f1e;
+}
+[data-theme='light'] .z-addon-card,
+[data-theme='light'] .z-auth-card,
+[data-theme='light'] .z-account-card,
+[data-theme='light'] .z-ai-empty,
+[data-theme='light'] .z-glass-list {
+  background: #ffffff;
+  border: 1px solid var(--z-border);
+}
+
+/* ---------------------------------------------------------------- overflow and glitch fixes */
+.z-main,
+.z-view,
+.sheet,
+.sheet-body,
+.int-panel,
+.z-hub,
+.z-auth,
+.z-addon-card,
+.z-fullplayer,
+.z-fp-body,
+.z-fp-main {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.z-view {
+  overflow-x: clip;
+}
+.z-view *,
+.sheet-body *,
+.z-fullplayer * {
+  box-sizing: border-box;
+}
+img {
+  max-width: 100%;
+}
+.z-greeting h1 {
+  font-size: clamp(27px, 8.4vw, 34px);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+.z-greeting-sub {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.z-avatar-letter {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, #7c5cff, #3fc7b0);
+}
+.z-avatar-letter.big {
+  font-size: 22px;
+}
+.z-hero-text strong {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+.z-hero-text > span:last-child {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.z-hero-play {
+  flex: none;
+}
+.z-sec-head h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.z-tile {
+  flex: 0 0 auto;
+  width: 112px;
+  max-width: 112px;
+  text-align: left;
+}
+.z-tile-title,
+.z-tile-sub {
+  display: block;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.z-row {
+  max-width: 100%;
+  overflow: hidden;
+}
+.z-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.z-row-text strong,
+.z-row-text span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.z-made-text,
+.z-made-text strong,
+.z-made-text span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.z-tile-title,
+.z-hub-text strong,
+.z-hub-text span,
+.z-profile-text strong,
+.z-profile-text span,
+.z-source-text strong,
+.z-source-text span,
+.addon-info strong,
+.addon-info .muted,
+.z-addon-card-text strong,
+.z-addon-card-text > span,
+.z-auth h2,
+.z-auth p,
+.z-account-text strong,
+.z-account-text span,
+.z-auth-row-text strong,
+.z-auth-row-text span {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.z-hub-text strong,
+.z-source-text strong {
+  min-width: 0;
+}
+.z-hub-row,
+.z-account-chip {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+.int-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.int-card {
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+  overflow: hidden;
+}
+.int-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.int-head > div {
+  min-width: 0;
+  flex: 1 1 190px;
+}
+.int-head h3 {
+  margin: 0 0 3px;
+  font-size: 15.5px;
+  overflow-wrap: anywhere;
+}
+.int-sub {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--z-border);
+}
+.int-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.int-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+.int-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--z-muted);
+}
+.int-field input,
+.int-field textarea,
+.int-field .text-input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.text-input,
+.addon-textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+.int-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.int-actions .btn,
+.int-actions .text-btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.int-card p,
+.int-card .warn-box,
+.warn-box {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.warn-box {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.5;
+}
+.z-fp-title {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.z-fp-titles {
+  flex: 1;
+  min-width: 0;
+}
+.z-fp-artist {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.z-fp-album {
+  min-width: 0;
+}
+.z-fp-qualityrow {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.z-fp-qpill {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  height: auto;
+  min-height: 28px;
+}
+.z-fp-tools {
+  flex-wrap: wrap;
+}
+.z-fp-from {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.z-info-row {
+  gap: 12px;
+}
+.z-info-row span {
+  flex: none;
+}
+.z-info-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.z-lyrics-loading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.z-lyrics-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  animation: z-pulse 1.2s ease-out infinite;
+  flex: none;
+}
+@keyframes z-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.z-toast {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.35;
+}
+.sheet-body {
+  overflow-x: hidden;
+}
+.z-empty,
+.empty-state,
+.empty-note {
+  overflow-wrap: anywhere;
+}
+.theme-card span.muted {
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- home AI Picks */
+.z-hero-ai {
+  height: 212px;
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 22px 46px rgba(2, 6, 20, 0.4);
+}
+.z-hero-ai .z-hero-shade {
+  background:
+    linear-gradient(180deg, rgba(4, 6, 16, 0.08) 0%, rgba(4, 6, 16, 0.25) 46%, rgba(4, 6, 16, 0.86) 100%),
+    linear-gradient(90deg, rgba(4, 6, 16, 0.55) 0%, transparent 74%);
+}
+.z-hero-glow {
+  position: absolute;
+  inset: auto -20% -55% auto;
+  width: 70%;
+  height: 110%;
+  background: radial-gradient(closest-side, rgba(125, 243, 210, 0.4), transparent 72%);
+  filter: blur(6px);
+  pointer-events: none;
+  z-index: -1;
+}
+.z-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  font-size: 10.5px;
+}
+.z-hero-empty {
+  background:
+    radial-gradient(420px 220px at 88% 12%, rgba(125, 243, 210, 0.42), transparent 70%),
+    radial-gradient(460px 260px at 8% 100%, rgba(124, 92, 255, 0.7), transparent 72%),
+    linear-gradient(135deg, #151a3d, #2b1d63 55%, #0b3d3a);
+}
+.z-hero-empty.is-loading .z-hero-glow {
+  animation: z-breathe 1.8s ease-in-out infinite;
+}
+@keyframes z-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+.z-hero-empty .z-hero-text {
+  right: 84px;
+}
+.z-hero-empty .z-hero-text strong {
+  font-size: 21px;
+}
+.z-ai-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 13px 14px;
+  border-radius: 18px;
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+  color: var(--z-text);
+}
+.z-ai-empty > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.z-ai-empty strong {
+  font-size: 13.5px;
+}
+.z-ai-empty span {
+  font-size: 11.5px;
+  color: var(--z-muted);
+}
+.z-skeleton-tile {
+  flex: 0 0 auto;
+  width: 112px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.z-skeleton-tile i,
+.z-skeleton-tile b,
+.z-skeleton-tile em {
+  display: block;
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--z-surface-2), var(--z-surface-3), var(--z-surface-2));
+  background-size: 200% 100%;
+  animation: z-shimmer 1.4s linear infinite;
+}
+.z-skeleton-tile i { width: 112px; height: 112px; border-radius: 16px; }
+.z-skeleton-tile b { width: 86%; height: 11px; border-radius: 6px; }
+.z-skeleton-tile em { width: 60%; height: 9px; border-radius: 6px; }
+@keyframes z-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.z-glass-list {
+  border-radius: 20px;
+  padding: 4px 6px;
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+}
+.z-glass-list .z-row {
+  border-radius: 14px;
+}
+.z-glass-list .z-row:hover {
+  background: var(--z-surface-2);
+}
+.z-home-note {
+  margin-top: 18px;
+}
+
+/* ---------------------------------------------------------------- profile hub accounts */
+.z-name-edit {
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+}
+.z-name-edit label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--z-muted);
+}
+.z-name-edit .text-input {
+  width: 100%;
+  margin-top: 2px;
+}
+.z-name-edit p {
+  margin: 7px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--z-muted);
+}
+.z-account-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.z-account-chip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 10px;
+  border-radius: 18px;
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+  text-align: left;
+  color: var(--z-text);
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.z-account-chip:hover {
+  transform: translateY(-1px);
+  background: var(--z-surface-2);
+}
+.z-account-chip.on {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.z-account-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  flex: none;
+}
+.z-account-ic.discord {
+  background: linear-gradient(135deg, #5865f2, #3b45c9);
+}
+.z-account-ic.spotify {
+  background: linear-gradient(135deg, #1ed760, #0f9d45);
+  color: #04240f;
+}
+.z-account-chip-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.z-account-chip-text strong {
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--z-text);
+}
+.z-account-chip-text em {
+  font-style: normal;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--z-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.z-account-chip .z-hub-arrow {
+  font-size: 18px;
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- auth pages (Discord / Spotify) */
+.z-auth {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 480px;
+  margin: 0 auto;
+  width: 100%;
+}
+.z-auth-hero {
+  text-align: center;
+  padding: 6px 4px 2px;
+}
+.z-auth-logo {
+  width: 74px;
+  height: 74px;
+  margin: 0 auto 12px;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  box-shadow: 0 16px 34px rgba(2, 6, 20, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.z-auth-logo.discord {
+  background: linear-gradient(140deg, #7b84ff, #4752e8 60%, #2e36b8);
+  color: #fff;
+}
+.z-auth-logo.spotify {
+  background: linear-gradient(140deg, #3bf07c, #12b653 62%, #0a8a3c);
+  color: #04240f;
+}
+.z-auth-hero h2 {
+  margin: 0 0 6px;
+  font-size: clamp(21px, 6.2vw, 25px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--z-text);
+}
+.z-auth-hero p {
+  margin: 0 auto;
+  max-width: 380px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--z-muted);
+}
+.z-auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 15px;
+  border-radius: 22px;
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+}
+.z-auth-card.subtle {
+  background: color-mix(in srgb, var(--z-surface) 60%, transparent);
+}
+.z-auth-card h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--z-text);
+}
+.z-auth-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--z-muted);
+}
+.z-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--z-muted);
+}
+.z-auth-field input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  border-radius: 13px;
+  border: 1px solid var(--z-border);
+  background: color-mix(in srgb, var(--z-bg) 55%, transparent);
+  color: var(--z-text);
+  font-size: 14px;
+  outline: none;
+}
+.z-auth-field input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.z-auth-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--z-text);
+  border: 1px solid var(--z-border);
+  background: var(--z-surface-2);
+  transition: transform 0.12s ease, opacity 0.12s ease, background 0.12s ease;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.z-auth-btn:active {
+  transform: scale(0.985);
+}
+.z-auth-btn:disabled {
+  opacity: 0.45;
+}
+.z-auth-btn.primary {
+  color: var(--accent-ink);
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 62%, #ffffff));
+  border-color: transparent;
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.z-auth-btn.primary.discord {
+  color: #fff;
+  background: linear-gradient(135deg, #6f79ff, #4752e8 60%, #353fc9);
+  box-shadow: 0 12px 26px rgba(71, 82, 232, 0.4);
+}
+.z-auth-btn.primary.spotify {
+  color: #04240f;
+  background: linear-gradient(135deg, #3bf07c, #12b653 65%, #0d9a47);
+  box-shadow: 0 12px 26px rgba(18, 182, 83, 0.36);
+}
+.z-auth-btn.ghost {
+  background: transparent;
+}
+.z-auth-btn.ghost:hover {
+  background: var(--z-surface-2);
+}
+.z-auth-btn.danger {
+  color: #ff7b8e;
+}
+.z-auth-actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.z-auth-actions .z-auth-btn {
+  flex: 1 1 150px;
+  width: auto;
+}
+.z-auth-error {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(255, 70, 100, 0.12);
+  border: 1px solid rgba(255, 90, 120, 0.32);
+  color: #ffb3bf;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+[data-theme='light'] .z-auth-error {
+  color: #b00020;
+}
+.z-auth-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--z-muted);
+}
+.z-auth-steps code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--z-surface-2);
+  color: var(--z-text);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.z-auth-note {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--z-muted);
+  overflow-wrap: anywhere;
+}
+.z-auth-note strong {
+  color: var(--z-text);
+}
+.z-auth-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+}
+.z-auth-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.z-auth-row-text strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--z-text);
+}
+.z-auth-row-text span {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--z-muted);
+}
+.z-auth-row .switch {
+  flex: none;
+}
+.z-account-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 13px;
+  border-radius: 20px;
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+}
+.z-account-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--z-surface-2);
+  color: var(--z-text);
+  border: 1px solid var(--z-border);
+}
+.z-account-avatar.spotify {
+  background: #1ed760;
+  color: #04240f;
+}
+.z-account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.z-account-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.z-account-text strong {
+  font-size: 14.5px;
+  font-weight: 750;
+  color: var(--z-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.z-account-text span {
+  font-size: 11.5px;
+  color: var(--z-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.z-account-card .int-status,
+.z-auth-row .int-status {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- add-ons page */
+.z-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.z-addons-lead {
+  margin: 2px 0 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--z-muted);
+  max-width: 640px;
+}
+.z-addons-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 12px;
+}
+.z-addons-stats span {
+  padding: 11px 10px;
+  border-radius: 16px;
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: center;
+}
+.z-addons-stats strong {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--z-text);
+}
+.z-addons-stats em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  color: var(--z-muted);
+  overflow-wrap: anywhere;
+}
+.z-addons-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 16px;
+}
+.z-addons-actions .z-auth-btn {
+  width: auto;
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 8px 13px;
+  font-size: 12.5px;
+  border-radius: 13px;
+}
+.z-addons-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.z-addon-card {
+  padding: 13px;
+  border-radius: 22px;
+  background: var(--z-surface);
+  border: 1px solid var(--z-border);
+  overflow: hidden;
+}
+.z-addon-card.off {
+  opacity: 0.62;
+}
+.z-addon-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.z-addon-ic {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(135deg, #ff5b7f, #8b5cf6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.z-addon-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.z-addon-card-text > strong {
+  font-size: 14.5px;
+  font-weight: 750;
+  color: var(--z-text);
+}
+.z-addon-card-text > span:not(.z-addon-badges) {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--z-muted);
+}
+.z-addon-card-head .switch,
+.z-addon-card-head .z-icon-btn {
+  flex: none;
+}
+.z-addon-card .z-glass-list {
+  margin-top: 11px;
+  background: color-mix(in srgb, var(--z-bg) 34%, transparent);
+}
+.z-addons-view .z-note {
+  margin-top: 16px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--z-muted);
+}
+
+/* ---------------------------------------------------------------- full player extras */
+.z-fp-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(30, 215, 96, 0.16);
+  border: 1px solid rgba(30, 215, 96, 0.42);
+  color: #6ff29a;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.z-fp-send:hover {
+  background: rgba(30, 215, 96, 0.26);
+}
+
+/* add-ons inside settings: softer cards */
+.addon-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 4px;
+  border-top: 1px solid var(--z-border);
+  min-width: 0;
+}
+.addon-row:first-of-type {
+  border-top: none;
+}
+.addon-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.addon-info strong {
+  font-size: 14px;
+  color: var(--z-text);
+}
+.addon-row .switch,
+.addon-row .icon-btn {
+  flex: none;
+}
+.int-card .addon-textarea {
+  width: 100%;
+  min-height: 130px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- small screens */
+@media (max-width: 420px) {
+  .z-view {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+  .z-hero-ai {
+    height: 198px;
+  }
+  .z-hero-text {
+    left: 15px;
+    right: 78px;
+    bottom: 14px;
+  }
+  .z-hero-play {
+    right: 13px;
+    bottom: 13px;
+    width: 48px;
+    height: 48px;
+  }
+  .z-tile {
+    width: 104px;
+    max-width: 104px;
+  }
+  .z-account-strip {
+    grid-template-columns: 1fr;
+  }
+  .z-addons-stats {
+    gap: 7px;
+  }
+  .z-addons-stats strong {
+    font-size: 18px;
+  }
+  .z-fp-title-actions {
+    flex: none;
+  }
+  .sheet-body {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .z-auth-row {
+    align-items: flex-start;
+  }
+  .z-profile-crown {
+    max-width: 42%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .z-skeleton-tile i,
+  .z-skeleton-tile b,
+  .z-skeleton-tile em,
+  .z-hero-empty.is-loading .z-hero-glow,
+  .z-lyrics-dot {
+    animation: none;
+  }
+}

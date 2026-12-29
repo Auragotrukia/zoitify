@@ -19,6 +19,8 @@ const SCOPES = [
   'user-library-read',
   'user-read-playback-state',
   'user-modify-playback-state',
+  'playlist-modify-private',
+  'playlist-modify-public',
   'streaming',
 ].join(' ')
 
@@ -26,7 +28,7 @@ const listeners = new Set()
 let session = loadSession()
 
 function emptySession() {
-  return { clientId: '', redirectUri: '', accessToken: '', refreshToken: '', expiresAt: 0, profile: null }
+  return { clientId: '', redirectUri: '', accessToken: '', refreshToken: '', expiresAt: 0, profile: null, sendListens: false, listenPlaylistId: '' }
 }
 
 function loadSession() {
@@ -298,6 +300,56 @@ export async function playSpotifyUri(deviceId, uri) {
     return { ok: false, error: msg || r.error || 'Spotify did not start playback' }
   }
   return { ok: true }
+}
+
+export function setSendListens(on) {
+  patch({ sendListens: !!on })
+}
+
+// Send the song that plays in Zoitify to the user's Spotify account by adding
+// it to a private playlist named "Zoitify Listens". Spotify's public API has no
+// endpoint for scrobbles or history, so a playlist is the honest way to move a
+// listen into Spotify. When that playlist plays in Spotify with Discord's
+// Spotify connection on, Discord shows "Listening to Spotify".
+export async function sendListenToSpotify(track) {
+  if (!track || !track.title) throw new Error('Nothing is playing')
+  if (!isSpotifyConnected()) throw new Error('Log in with Spotify first')
+  const q = `track:${track.title} artist:${track.artist || ''}`.trim()
+  const found = await spotifyApi(`/search?type=track&limit=1&q=${encodeURIComponent(q)}`)
+  const hit = found && found.tracks && found.tracks.items && found.tracks.items[0]
+  if (!hit || !hit.uri) throw new Error(`Spotify did not find “${track.title}”`)
+  let pid = session.listenPlaylistId
+  if (!pid) {
+    try {
+      const lists = await spotifyApi('/me/playlists?limit=50')
+      const mineId = session.profile && session.profile.id
+      const match = ((lists && lists.items) || []).find(
+        (p) => p && p.name === 'Zoitify Listens' && p.owner && (!mineId || p.owner.id === mineId),
+      )
+      if (match) pid = match.id
+    } catch (e) {
+      /* creating a new playlist below still works */
+    }
+  }
+  if (!pid) {
+    const me = session.profile || (await refreshSpotifyProfile())
+    if (!me || !me.id) throw new Error('Spotify profile did not load')
+    const created = await spotifyApi(`/users/${encodeURIComponent(me.id)}/playlists`, {
+      method: 'POST',
+      body: { name: 'Zoitify Listens', description: 'Songs sent from Zoitify', public: false },
+    })
+    pid = created && created.id
+  }
+  if (!pid) throw new Error('Could not open the Zoitify Listens playlist')
+  await spotifyApi(`/playlists/${encodeURIComponent(pid)}/tracks`, { method: 'POST', body: { uris: [hit.uri] } })
+  patch({ listenPlaylistId: pid })
+  return {
+    name: hit.name,
+    artist: (hit.artists || []).map((a) => a.name).filter(Boolean).join(', '),
+    uri: hit.uri,
+    playlistId: pid,
+    url: `https://open.spotify.com/playlist/${pid}`,
+  }
 }
 
 /* ------------------------------------------------------------ Web Playback SDK */

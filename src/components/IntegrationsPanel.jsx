@@ -62,6 +62,7 @@ export default function IntegrationsPanel({
   notify,
   onExportListens,
   onOpenView,
+  onOpenAuth,
 }) {
   const snap = useSyncExternalStore(scrobble.subscribe, scrobble.getSnapshot)
   const discord = useSyncExternalStore(subscribeDiscord, getDiscordState)
@@ -308,6 +309,13 @@ export default function IntegrationsPanel({
           <StatusPill tone={mode === 'token' ? dcTone : bridgeTone}>{mode === 'token' ? dcText : bridgeText}</StatusPill>
         </div>
 
+        {onOpenAuth && (
+          <div className="int-actions" style={{ marginBottom: 10 }}>
+            <button type="button" className="btn primary small" onClick={() => onOpenAuth('discord')}>
+              <Icon name="discord" size={15} /> Open Discord login page
+            </button>
+          </div>
+        )}
         <div className="chip-row" role="tablist" aria-label="Discord connection type">
           <button
             type="button"
@@ -480,7 +488,14 @@ export default function IntegrationsPanel({
         <div className="int-sub">
           <div className="int-sub-head">
             <strong>Spotify</strong>
-            <StatusPill tone={spTone}>{spText}</StatusPill>
+            <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <StatusPill tone={spTone}>{spText}</StatusPill>
+              {onOpenAuth && (
+                <button type="button" className="btn ghost small" onClick={() => onOpenAuth('spotify')}>
+                  <Icon name="spotify" size={14} /> Login page
+                </button>
+              )}
+            </span>
           </div>
           {isSpotifyConnected() ? (
             <>
@@ -772,19 +787,24 @@ export default function IntegrationsPanel({
           )}
         </div>
 
-        {/* Spotify scrobbling */}
+        {/* Send listens to Spotify */}
         <div className="int-sub">
           <div className="int-sub-head">
-            <strong>Spotify scrobbling</strong>
-            <StatusPill tone="off">Not possible</StatusPill>
+            <strong>Send listens to Spotify</strong>
+            <StatusPill tone={isSpotifyConnected() && sp.sendListens ? 'ok' : 'off'}>
+              {isSpotifyConnected() ? (sp.sendListens ? 'On' : 'Off') : 'Not connected'}
+            </StatusPill>
           </div>
           <p className="muted small int-note">
-            Spotify does not give other apps a way to send listens into your account. Its public API can read your
-            library, but it has no endpoint for scrobbles. Spotify scrobbling works only from Spotify’s own players to
-            Last.fm. So Zoitify sends your listens to Last.fm and ListenBrainz instead, and you can export your listens
-            as a JSON file.
+            Spotify's API has no endpoint for scrobbles, so Zoitify adds each song you finish to the playlist
+            “Zoitify Listens” on your Spotify account. Play that playlist in Spotify with Discord's Spotify connection
+            on and Discord shows “Listening to Spotify”. For your current song, use the Send to Spotify button in the
+            full player. Earlier plays can still be exported as JSON.
           </p>
           <div className="int-actions">
+            <button className="btn primary small" onClick={() => onOpenAuth && onOpenAuth('spotify')}>
+              <Icon name="spotify" size={15} /> Open Spotify login page
+            </button>
             <button className="btn ghost small" onClick={onExportListens}>
               <Icon name="download" size={15} /> Export my listens (JSON)
             </button>

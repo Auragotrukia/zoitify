@@ -2,13 +2,26 @@
 
 An ad-free **Android** music player with real YouTube Music playback, lossless add-ons and a modern Apple Music x Spotify style UI. No ads, no subscription, no telemetry. Your data stays on your device. The same code also runs in a browser for development.
 
-[**Download Zoitify 3.2.0 APK**](https://github.com/Auragotrukia/zoitify/releases/tag/v3.2.0)
+[**Download Zoitify 3.3.0 APK**](https://github.com/Auragotrukia/zoitify/releases/tag/v3.3.0)
 
-![Zoitify home screen](docs/screenshots/v32-home.png)
+![Zoitify home screen with AI Picks](docs/screenshots/v33-mobile-home.png)
 
-Mobile screens: [Home](docs/screenshots/v32-mobile-home.png) · [Full player](docs/screenshots/v32-mobile-player.png) · [Codec and playback info](docs/screenshots/v32-mobile-player-info.png) · [Themes](docs/screenshots/v32-mobile-themes.png) · [Add-ons with lossless badges](docs/screenshots/v32-mobile-addons-lossless.png)
+Mobile screens: [Home](docs/screenshots/v33-mobile-home.png) · [Search real songs](docs/screenshots/v33-mobile-search.png) · [Full player with live lyrics](docs/screenshots/v33-mobile-player.png) · [Profile and display name](docs/screenshots/v33-mobile-profile.png) · [Discord sign-in](docs/screenshots/v33-mobile-discord-login.png) · [Spotify sign-in](docs/screenshots/v33-mobile-spotify-login.png) · [Add-ons](docs/screenshots/v33-mobile-addons.png)
 
-> Zoitify is an independent project. It is not connected to or endorsed by Spotify, YouTube or any other player. The built-in catalog is original demo music made for this project. Spotify's public API does not let other apps send listens into an account, so scrobbling goes to Last.fm and ListenBrainz instead.
+> Zoitify is an independent project. It is not connected to or endorsed by Spotify, YouTube or any other player. The built-in catalog is original demo music made for this project and is no longer shown on Home. Spotify's public API has no scrobble endpoint, so Send listens to Spotify adds each song to a playlist called Zoitify Listens on your own account; Last.fm and ListenBrainz still receive real scrobbles.
+
+## What is new in 3.3.0 (Android)
+
+- **Liquid Glass by default**: a new glass look with an aurora background, frosted panels, glowing edges and rounded cards. The theme is now the default; all earlier themes are still there.
+- **Your name, no hard-coded name**: the greeting on Home shows your display name. Set it in Profile, or leave it empty to use your Discord or Spotify account name. Nothing hard-codes a name.
+- **AI Picks on Home with real songs**: Home now loads real songs, not the demo catalog. On Android it asks YouTube Music through InnerTubeX; in the browser it uses the public Deezer catalog with real titles, artists, covers and 30-second previews. AI Picks are re-ranked every hour and move songs you played before closer. True lengths and full streams of YouTube Music songs play in the Android app.
+- **Discord sign-in page**: a proper login page under Profile with a Discord logo, token field, profile card, live connection state and switches for presence and audio quality. Discord does not allow email and password sign-in from other apps, so the page explains the token steps instead of faking a password form.
+- **Spotify sign-in page**: a matching Spotify login page (Authorization Code + PKCE with your own Client ID), connected profile card, library shortcut and logout.
+- **Send listens to Spotify**: when enabled, every song you finish in Zoitify is added to the private playlist **Zoitify Listens** on your Spotify account. Play that playlist in Spotify with Discord's Spotify connection on and Discord shows **Listening to Spotify**. The full player also has a Send to Spotify button when Spotify is connected. Discord Rich Presence from Zoitify itself still works with the Discord token login.
+- **Lyrics**: LRCLIB lookup now shows a loading state for streamed songs, then synced, word-by-word lyrics. Tested in the browser with a real song.
+- **Text overflow fixed**: long titles, artist names, account names, add-on descriptions and messages now wrap or shorten cleanly, so text stays on screen at 390 px phone width. The dead "Home sections" switch list was removed.
+- **Add-ons page redesigned**: a new page with counts (add-ons on, tracks, quality tagged), Play all / Shuffle, the sample add-on, add-on cards with a switch, delete and Lossless / Hi-Res / Dolby Atmos badges, and the real API v2 JSON installer in Settings.
+- **APKs**: rebuilt as 3.3.0 (versionCode 6), still per ABI.
 
 ## What is new in 3.2.0 (Android)
 
@@ -44,19 +57,19 @@ Mobile screens: [Home](docs/screenshots/v32-mobile-home.png) · [Full player](do
 
 ## Download and install
 
-Get the APKs from the [v3.2.0 release](https://github.com/Auragotrukia/zoitify/releases/tag/v3.2.0):
+Get the APKs from the [v3.3.0 release](https://github.com/Auragotrukia/zoitify/releases/tag/v3.3.0) (3.2.0 stays available too):
 
 | File | Use |
 | --- | --- |
-| `Zoitify-3.2.0-arm64-v8a.apk` | Most phones (64-bit ARM) |
-| `Zoitify-3.2.0-armeabi-v7a.apk` | Older 32-bit ARM phones |
-| `Zoitify-3.2.0-universal.apk` | Any ARM phone, if you are not sure |
+| `Zoitify-3.3.0-arm64-v8a.apk` | Most phones (64-bit ARM) |
+| `Zoitify-3.3.0-armeabi-v7a.apk` | Older 32-bit ARM phones |
+| `Zoitify-3.3.0-universal.apk` | Any ARM phone, if you are not sure |
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `Zoitify-3.2.0-arm64-v8a.apk` | 17,082,072 | `b4cb268d30ea60c06542ec6ac0cadf18ae88fccf1e4caa90d1d8d9a0898c6813` |
-| `Zoitify-3.2.0-armeabi-v7a.apk` | 17,080,850 | `bd768877e368a43d84b4e9d312ede55a30ec3d4b58a3381544a165e8cdcd8ff7` |
-| `Zoitify-3.2.0-universal.apk` | 17,097,311 | `2283d5c3383bcdcbf83147aef6c15fb652c483f2cbec0a350345fa296450e462` |
+| `Zoitify-3.3.0-arm64-v8a.apk` | 17,091,524 | `934cbbdc2d1f7abde2660715a8a7fadf3df569685f27e54077c288f1c3eca7e0` |
+| `Zoitify-3.3.0-armeabi-v7a.apk` | 17,090,302 | `1f3a2a3ba912aa92341d58dbbd767530e414fb1999846fec8ada5992b08bf096` |
+| `Zoitify-3.3.0-universal.apk` | 17,106,763 | `45290e6f1200c76bec0029b945216811025417d0a2f6a3f0951dd954d711a10e` |
 
 The app needs **Android 8.0 (API 26) or newer**. It is signed with a self-signed release key (bundled in `android/` so the same key can sign updates); Android will ask you to allow installs from your browser or file manager the first time.
 
@@ -192,7 +205,7 @@ cd android && ./gradlew assembleRelease  # needs ANDROID_HOME / local.properties
 
 Outputs in `android/app/build/outputs/apk/release/`: `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk` and `app-universal-release.apk`.
 
-- Package: `app.zoitify.music`, version 3.2.0 (versionCode 5), minSdk 26, targetSdk 37. Native build: NDK 28.2.13676358, CMake 3.22.1 (one small ABI tag library).
+- Package: `app.zoitify.music`, version 3.3.0 (versionCode 6), minSdk 26, targetSdk 37. Native build: NDK 28.2.13676358, CMake 3.22.1 (one small ABI tag library).
 - Native libraries: Media3 1.9.5 (ExoPlayer + session), InnerTubeX (JitPack build of `MetrolistGroup/innertubex` commit `9470423464`, GPL-3.0), Ktor 3.6.2. Gradle adds `https://jitpack.io` for InnerTubeX.
 - Signing key: `android/zoitify-release.keystore` with `android/keystore.properties` (alias `zoitify`, store/key password `zoitify123`). It is a self-signed app key bundled so releases can be updated in place; do not reuse it for anything else.
 - Signing certificate SHA-1: `147879498d93486d6a0a9e9705bf2eadcf7443a2`
@@ -252,7 +265,7 @@ docs/SOURCES.md              playback architecture, source manager, InnerTubeX, 
 - YouTube Music in-app streaming is best-effort; the fallback opens the official app. InnerTubeX resolves the stream on Android, but YouTube can still refuse a stream for some tracks.
 - Not done in 3.2.0: a native Kotlin/Jetpack Compose UI rewrite (the UI is still React in Capacitor), Android Auto browsing, home-screen widgets, native crossfade/reverb/balance (those stay web-only; native has EQ, bass boost, speed/pitch, skip silence), offline local playback through Media3 (local files and offline copies use WebView audio), and automatic verification of add-on lossless / Dolby Atmos claims (the app shows what the add-on declares and relies on the device decoder for playback).
 - LegacyX could not be identified or verified (see [docs/SOURCES.md](docs/SOURCES.md)); no adapter was written for it.
-- Zoitify was built and verified in a Linux cloud environment (web build, browser tests at phone and desktop sizes, add-on and lyrics logic tests, Kotlin compile, NDK/CMake build, APK build, signature and manifest inspection). The 3.2.0 APKs were not installed on a physical Android phone or emulator, so native playback, the Media3 notification/lock screen, InnerTubeX search/stream resolution, the native ABI library call, LRCLIB lyrics on Android and the equalizer were not exercised at runtime; real Discord, Spotify and YouTube Music accounts were not used for testing.
+- Zoitify was built and verified in a Linux cloud environment (web build, browser tests at phone and desktop sizes, add-on and lyrics logic tests, Kotlin compile, NDK/CMake build, APK build, signature and manifest inspection). The 3.3.0 APKs were not installed on a physical Android phone or emulator, so native playback, the Media3 notification/lock screen, InnerTubeX search/stream resolution, the native ABI library call, LRCLIB lyrics on Android and the equalizer were not exercised at runtime; real Discord, Spotify and YouTube Music accounts were not used for testing. The browser build was checked with real songs and the Spotify playlist flow was checked against a mock Spotify API.
 
 ## License
 

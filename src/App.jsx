@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   tracks,
   albums,
@@ -31,7 +31,16 @@ import {
   buildDiscordActivity,
 } from './lib/discordRpc'
 import { bindLockScreen, updateLockMetadata, updateLockPlayback, updateLockPosition } from './lib/mediaSession'
-import { handleSpotifyCallback, parseSpotifyCallback } from './lib/spotify'
+import {
+  handleSpotifyCallback,
+  parseSpotifyCallback,
+  getSpotify,
+  subscribeSpotify,
+  isSpotifyConnected,
+  sendListenToSpotify,
+} from './lib/spotify'
+import { fetchRealChart, searchRealSongs } from './lib/realSongs'
+import { getUserIdentity } from './lib/identity'
 import { isNative } from './lib/http'
 import { App as CapApp } from '@capacitor/app'
 import Icon from './components/Icons'
@@ -80,7 +89,7 @@ const freshIntegrations = () => ({
     bridgeUrl: 'http://127.0.0.1:8765',
     showQuality: false,
   },
-  discord: { token: '', username: '', userId: '' },
+  discord: { token: '', username: '', globalName: '', userId: '', avatar: '' },
 })
 
 function loadSaved() {
@@ -147,6 +156,9 @@ export default function App() {
   const [ytTracks, setYtTracks] = useState({})
   const [ytHome, setYtHome] = useState([])
   const [lyricsMap, setLyricsMap] = useState({})
+  const [lyricsLoadingId, setLyricsLoadingId] = useState(null)
+  const [homeLoading, setHomeLoading] = useState(true)
+  const [realSongsError, setRealSongsError] = useState('')
   const [nativeAbi, setNativeAbi] = useState('web')
   const [settingsTab, setSettingsTab] = useState('sound')
   const [localTracks, setLocalTracks] = useState([])
@@ -167,7 +179,7 @@ export default function App() {
       blur: 'full',
       wordLyrics: true,
       lyricOffset: 0,
-      theme: 'midnight',
+      theme: 'liquid-glass',
       ...s,
       homeSections: { ...DEFAULT_HOME_SECTIONS, ...(s.homeSections || {}) },
     }
@@ -192,6 +204,13 @@ export default function App() {
   const [sleepRemaining, setSleepRemaining] = useState(null)
   const [query, setQuery] = useState('')
   const [fromLabel, setFromLabel] = useState('Zoitify')
+
+  const spotifySnap = useSyncExternalStore(subscribeSpotify, getSpotify)
+  const identity = useMemo(
+    () => getUserIdentity({ settings, integrations, spotify: spotifySnap }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [settings.profileName, integrations.discord, spotifySnap.profile, spotifySnap.clientId],
+  )
 
   const toastTimerRef = useRef(null)
   const toastIdRef = useRef(0)
@@ -337,7 +356,7 @@ export default function App() {
   }, [addons])
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', settings.theme || 'midnight')
+    document.documentElement.setAttribute('data-theme', settings.theme || 'liquid-glass')
   }, [settings.theme])
 
   // Optional accent colour override (works with every theme).
@@ -589,9 +608,30 @@ export default function App() {
       duration: seconds,
       at,
     })
+    const sp = getSpotify()
+    if (sp && sp.sendListens && isSpotifyConnected()) {
+      sendListenToSpotify({ title: track.title, artist: artistNameOf(track) }).catch(() => {})
+    }
   }, [])
   const pushListenRef = useRef(pushListen)
   pushListenRef.current = pushListen
+
+  const sendCurrentToSpotify = useCallback(
+    async (track) => {
+      const t = track || (stateRef.current && stateRef.current.currentTrack)
+      if (!t) {
+        notify('Play a song first')
+        return
+      }
+      try {
+        const r = await sendListenToSpotify({ title: t.title, artist: artistNameOf(t) })
+        notify(`Added “${r.name}” to Spotify playlist “Zoitify Listens”`)
+      } catch (e) {
+        notify((e && e.message) || 'Could not send this song to Spotify')
+      }
+    },
+    [notify],
+  )
 
   // Resolve a track through the source manager (local, InnerTubeX, add-on, catalog).
   // The result also tells the engine the real source name, headers and quality
@@ -791,20 +831,37 @@ export default function App() {
   /* ------------------------------------------------------------ YouTube Music (InnerTubeX) */
   const rememberYtTracks = useCallback((list) => {
     const mapped = (list || [])
-      .filter((r) => r && r.videoId)
-      .map((r) => ({
-        id: `yt:${r.videoId}`,
-        videoId: r.videoId,
-        title: r.title || 'YouTube Music track',
-        artist: r.artists || r.artist || 'YouTube Music',
-        album: r.album || '',
-        duration: Number(r.duration) || 0,
-        cover: r.thumbnail || r.art || '',
-        albumId: null,
-        artistId: null,
-        isYt: true,
-        lyrics: [],
-      }))
+      .filter((r) => r && (r.videoId || r.previewUrl || (r.id && r.isReal)))
+      .map((r) => {
+        // Real web track (Deezer preview) keeps its own id and preview stream.
+        if (!r.videoId && (r.previewUrl || r.id)) {
+          return {
+            ...r,
+            id: r.id || `dz:${r.dzId || r.previewUrl}`,
+            title: r.title || 'Song',
+            artist: r.artist || r.artists || 'Unknown artist',
+            album: r.album || '',
+            cover: r.cover || r.thumbnail || '',
+            duration: Number(r.duration) || 0,
+            previewUrl: r.previewUrl || '',
+            isReal: true,
+            lyrics: r.lyrics || [],
+          }
+        }
+        return {
+          id: `yt:${r.videoId}`,
+          videoId: r.videoId,
+          title: r.title || 'YouTube Music track',
+          artist: r.artists || r.artist || 'YouTube Music',
+          album: r.album || '',
+          duration: Number(r.duration) || 0,
+          cover: r.thumbnail || r.art || '',
+          albumId: null,
+          artistId: null,
+          isYt: true,
+          lyrics: [],
+        }
+      })
     if (mapped.length) {
       setYtTracks((prev) => {
         const next = { ...prev }
@@ -820,8 +877,11 @@ export default function App() {
   // Search YouTube Music through native InnerTubeX (Android app only).
   const searchYouTube = useCallback(
     async (q, limit = 20) => {
-      if (!hasNativePlayback()) throw new Error('YouTube Music search is only available in the Android app')
-      const raw = await nativeSearch(q, limit)
+      if (hasNativePlayback()) {
+        const raw = await nativeSearch(q, limit)
+        return rememberYtTracks(raw)
+      }
+      const raw = await searchRealSongs(q, limit)
       return rememberYtTracks(raw)
     },
     [rememberYtTracks],
@@ -853,18 +913,29 @@ export default function App() {
     }
   }, [])
 
-  // Home: load a few real YouTube Music tracks on Android, so the app is never
-  // empty. InnerTubeX is built in and on by default; there is no switch for it.
+  // Home AI Picks: load real songs. Android asks YouTube Music through
+  // InnerTubeX; the browser build uses the public Deezer catalog (30 s
+  // previews). Demo catalog tracks are never shown as picks.
   useEffect(() => {
-    if (!hasNativePlayback()) return undefined
     let cancelled = false
-    nativeSearch('top hits', 10)
+    const native = hasNativePlayback()
+    setHomeLoading(true)
+    setRealSongsError('')
+    const load = native ? nativeSearch('top hits', 12) : fetchRealChart(12)
+    load
       .then((raw) => {
         if (cancelled) return
         const mapped = rememberYtTracks(raw)
         if (mapped.length) setYtHome(mapped)
+        else setRealSongsError('No songs came back from the music service.')
       })
-      .catch(() => {})
+      .catch((e) => {
+        if (cancelled) return
+        setRealSongsError((e && e.message) || (native ? 'InnerTubeX could not load songs.' : 'Could not load real songs.'))
+      })
+      .finally(() => {
+        if (!cancelled) setHomeLoading(false)
+      })
     return () => {
       cancelled = true
     }
@@ -874,13 +945,21 @@ export default function App() {
   useEffect(() => {
     if (!currentId) return undefined
     const t = byId[currentId]
-    if (!t || t.isLocal || (t.lyrics && t.lyrics.length)) return undefined
+    if (!t || t.isLocal || (t.lyrics && t.lyrics.length)) {
+      setLyricsLoadingId(null)
+      return undefined
+    }
     let cancelled = false
-    fetchLyrics(t).then((lines) => {
-      if (!cancelled && lines && lines.length) {
-        setLyricsMap((prev) => (prev[currentId] ? prev : { ...prev, [currentId]: lines }))
-      }
-    })
+    setLyricsLoadingId(currentId)
+    fetchLyrics(t)
+      .then((lines) => {
+        if (!cancelled && lines && lines.length) {
+          setLyricsMap((prev) => (prev[currentId] ? prev : { ...prev, [currentId]: lines }))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLyricsLoadingId((cur) => (cur === currentId ? null : cur))
+      })
     return () => {
       cancelled = true
     }
@@ -1481,6 +1560,13 @@ export default function App() {
     shufflePlay,
     ytHome,
     ytTracks,
+    homeLoading,
+    realSongsError,
+    userName: identity.name,
+    userSub: identity.sub,
+    userAvatar: identity.avatar,
+    identity,
+    sendToSpotify: sendCurrentToSpotify,
     searchYouTube,
     playYtList,
     hasNative: hasNativePlayback(),
@@ -1753,6 +1839,9 @@ export default function App() {
             onJump={jumpToQueueIndex}
             onRemove={removeFromQueue}
             go={go}
+            lyricsLoading={lyricsLoadingId === currentId}
+            spotifyConnected={isSpotifyConnected()}
+            onSendSpotify={() => sendCurrentToSpotify(currentTrack)}
           />
         )}
 
