@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070418"/>
+      <stop offset="0.55" stop-color="#2a0a4a"/>
+      <stop offset="1" stop-color="#7a1360"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe66b"/>
+      <stop offset="0.45" stop-color="#ff8a3d"/>
+      <stop offset="1" stop-color="#ff2d95"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b0a45"/>
+      <stop offset="1" stop-color="#05020f"/>
+    </linearGradient>
+    <linearGradient id="streak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff7ad9"/>
+      <stop offset="1" stop-color="#38e8ff" stop-opacity="0.1"/>
+    </linearGradient>
+    <clipPath id="sunclip"><circle cx="300" cy="270" r="165"/></clipPath>
+  </defs>
+  <rect width="600" height="600" fill="url(#sky)"/>
+  <g fill="#fff">
+    <circle cx="70" cy="70" r="2" opacity="0.8"/><circle cx="130" cy="140" r="1.4" opacity="0.6"/>
+    <circle cx="500" cy="60" r="1.8" opacity="0.7"/><circle cx="540" cy="160" r="1.3" opacity="0.5"/>
+    <circle cx="200" cy="45" r="1.5" opacity="0.6"/><circle cx="420" cy="110" r="1.2" opacity="0.7"/>
+    <circle cx="40" cy="200" r="1.6" opacity="0.5"/><circle cx="565" cy="250" r="1.5" opacity="0.5"/>
+  </g>
+  <circle cx="300" cy="270" r="205" fill="#ff4fd8" opacity="0.22"/>
+  <circle cx="300" cy="270" r="165" fill="url(#sun)"/>
+  <g clip-path="url(#sunclip)" fill="#2a0a4a">
+    <rect x="120" y="300" width="360" height="9"/><rect x="120" y="322" width="360" height="13"/>
+    <rect x="120" y="350" width="360" height="17"/><rect x="120" y="382" width="360" height="22"/>
+  </g>
+  <rect x="0" y="395" width="600" height="205" fill="url(#sea)"/>
+  <g fill="url(#streak)">
+    <rect x="250" y="405" width="100" height="10" rx="5"/><rect x="270" y="430" width="60" height="9" rx="4"/>
+    <rect x="235" y="455" width="130" height="8" rx="4" opacity="0.8"/><rect x="285" y="482" width="30" height="8" rx="4" opacity="0.7"/>
+    <rect x="255" y="510" width="90" height="6" rx="3" opacity="0.5"/><rect x="190" y="540" width="60" height="5" rx="2.5" opacity="0.4"/>
+    <rect x="360" y="560" width="70" height="5" rx="2.5" opacity="0.35"/>
+  </g>
+  <g stroke="#38e8ff" stroke-width="1.4" opacity="0.55" fill="none">
+    <path d="M0 560 L240 395"/><path d="M120 600 L262 395"/><path d="M300 600 L300 395"/>
+    <path d="M480 600 L338 395"/><path d="M600 560 L360 395"/>
+  </g>
+  <g stroke="#38e8ff" stroke-width="1" opacity="0.3">
+    <line x1="0" y1="440" x2="600" y2="440"/><line x1="0" y1="490" x2="600" y2="490"/><line x1="0" y1="545" x2="600" y2="545"/>
+  </g>
+  <path d="M0 395 L0 330 L45 330 L70 355 L95 330 L140 330 L175 395 Z" fill="#0a0320"/>
+  <path d="M600 395 L600 320 L560 320 L535 350 L505 320 L465 320 L430 395 Z" fill="#0a0320"/>
+  <text x="34" y="560" font-family="Arial, Helvetica, sans-serif" font-size="15" letter-spacing="7" fill="#ffd8f4" opacity="0.85">NEON TIDE</text>
+</svg>
