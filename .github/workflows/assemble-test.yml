@@ -1,0 +1,17 @@
+name: assemble-test
+on: push
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo hi > hello.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hello.txt
+          git rm -q .github/workflows/assemble-test.yml
+          git commit -m "test assemble [skip ci]"
+          git push
