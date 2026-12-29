@@ -81,24 +81,24 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cat > /tmp/notes.md <<'EOF'
-Zoitify 3.2.0
+          Zoitify 3.2.0
 
-UI rebuilt in the style of the reference photos (Apple Music x Spotify): Home with greeting, Featured card, Recently Played and Made for You; Search with category tiles, Trending and Browse Categories; Your Library with pill filters; Profile hub with stacked Themes cards; floating mini player and a new full player.
+          UI rebuilt in the style of the reference photos (Apple Music x Spotify): Home with greeting, Featured card, Recently Played and Made for You; Search with category tiles, Trending and Browse Categories; Your Library with pill filters; Profile hub with stacked Themes cards; floating mini player and a new full player.
 
-- Real YouTube Music songs: InnerTubeX search and playback, built in and always on.
-- Apple Music style full player with quality pill and live codec info (codec, bitrate, sample rate, bit depth, channels, source, engine, buffer).
-- Lossless, Hi-Res and Dolby Atmos add-on streams with declared quality badges.
-- Synced lyrics for streamed tracks from LRCLIB.
-- Discord Rich Presence (token + local bridge) kept, references to other apps removed.
-- Real per-ABI APKs: arm64-v8a 17,082,072 bytes, armeabi-v7a 17,080,850 bytes, universal 17,097,311 bytes.
+          - Real YouTube Music songs: InnerTubeX search and playback, built in and always on.
+          - Apple Music style full player with quality pill and live codec info (codec, bitrate, sample rate, bit depth, channels, source, engine, buffer).
+          - Lossless, Hi-Res and Dolby Atmos add-on streams with declared quality badges.
+          - Synced lyrics for streamed tracks from LRCLIB.
+          - Discord Rich Presence (token + local bridge) kept, references to other apps removed.
+          - Real per-ABI APKs: arm64-v8a 17,082,072 bytes, armeabi-v7a 17,080,850 bytes, universal 17,097,311 bytes.
 
-Sizes and SHA-256:
-b4cb268d30ea60c06542ec6ac0cadf18ae88fccf1e4caa90d1d8d9a0898c6813  Zoitify-3.2.0-arm64-v8a.apk
-bd768877e368a43d84b4e9d312ede55a30ec3d4b58a3381544a165e8cdcd8ff7  Zoitify-3.2.0-armeabi-v7a.apk
-2283d5c3383bcdcbf83147aef6c15fb652c483f2cbec0a350345fa296450e462  Zoitify-3.2.0-universal.apk
+          Sizes and SHA-256:
+          b4cb268d30ea60c06542ec6ac0cadf18ae88fccf1e4caa90d1d8d9a0898c6813  Zoitify-3.2.0-arm64-v8a.apk
+          bd768877e368a43d84b4e9d312ede55a30ec3d4b58a3381544a165e8cdcd8ff7  Zoitify-3.2.0-armeabi-v7a.apk
+          2283d5c3383bcdcbf83147aef6c15fb652c483f2cbec0a350345fa296450e462  Zoitify-3.2.0-universal.apk
 
-Not verified on a real Android device: native playback, InnerTubeX search/streams, LRCLIB lyrics, the native ABI call and the equalizer were not run on a phone here. LegacyX is still not a verified project and is not included.
-EOF
+          Not verified on a real Android device: native playback, InnerTubeX search/streams, LRCLIB lyrics, the native ABI call and the equalizer were not run on a phone here. LegacyX is still not a verified project and is not included.
+          EOF
           gh release create v3.2.0 --target main --title "Zoitify 3.2.0" --notes-file /tmp/notes.md release/Zoitify-3.2.0-arm64-v8a.apk release/Zoitify-3.2.0-armeabi-v7a.apk release/Zoitify-3.2.0-universal.apk
       - name: Remove workflow file
         run: |
