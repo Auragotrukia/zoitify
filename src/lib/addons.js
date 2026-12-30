@@ -15,7 +15,7 @@ export const ADDON_API_VERSION = 2
 // Only the "tracks" capability plays audio today; the other modules are
 // reserved names in the SDK (docs/ADDONS.md) and are shown as declared only.
 export const ADDON_CATEGORIES = ['streaming', 'metadata', 'lyrics', 'artwork', 'discovery', 'scrobbling', 'playback', 'other']
-export const APP_VERSION = '3.4.0'
+export const APP_VERSION = '3.5.0'
 
 // Compare dotted versions ("1.2.0" > "1.10.0" is false): returns -1, 0 or 1.
 export function compareVersions(a, b) {

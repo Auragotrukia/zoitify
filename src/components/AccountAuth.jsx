@@ -17,6 +17,8 @@ import {
   setSendListens,
   subscribeSpotify,
 } from '../lib/spotify'
+import { Browser } from '@capacitor/browser'
+import { isNative } from '../lib/http'
 import { discordAvatarUrl } from '../lib/identity'
 
 function Switch({ checked, onChange, label }) {
@@ -201,12 +203,16 @@ export function DiscordAuthPage({ integrations, setIntegrations, notify, onOpenR
           <div className="z-auth-card subtle">
             <h3>How to get your token</h3>
             <ol className="z-auth-steps">
-              <li>Open discord.com in a desktop browser and log in.</li>
+              <li>Open discord.com in a browser and log in. Use the web page, not the Discord app.</li>
               <li>Press F12 to open Developer Tools, then open the Network tab.</li>
               <li>Click any request that starts with <code>/api/</code>.</li>
               <li>Copy the value of the <code>Authorization</code> request header.</li>
               <li>Paste it above and press “Sign in with token”.</li>
             </ol>
+            <p className="z-auth-note" style={{ margin: 0 }}>
+              A web token is required. A token copied from the Discord Android app is rejected by Discord when a web
+              token session is used. Zoitify now connects as the web session, like Kizzy and BitChord do.
+            </p>
           </div>
 
           <p className="z-auth-note">
@@ -220,12 +226,12 @@ export function DiscordAuthPage({ integrations, setIntegrations, notify, onOpenR
       )}
 
       <div className="z-auth-card subtle">
-        <h3>Kizzy</h3>
+        <h3>Kizzy-style RPC (like BitChord)</h3>
         <p>
-          Kizzy is a separate Discord Rich Presence app for Android. Its repository and docs list no public API, service
-          or broadcast for other apps to connect to, so Zoitify cannot connect to Kizzy or control it. Zoitify uses the
-          same Discord connection type that Kizzy uses for custom presence. After you sign in above, open
-          Customize RPC to set the app name, text, artwork and presets.
+          Zoitify now uses the same Discord connection method as Kizzy and BitChord: it identifies as the Discord web
+          session, mirrors song artwork through Discord external assets and sends up to two buttons. Kizzy is a separate
+          app with no API, so this is Zoitify's own connection, not a link to the Kizzy app. Open Customize RPC to set
+          the application ID, text, artwork, buttons and presets.
         </p>
         <div className="z-auth-actions">
           <button type="button" className="z-auth-btn ghost" onClick={() => onOpenRpc && onOpenRpc()}>
@@ -310,8 +316,15 @@ export function SpotifyAuthPage({ notify, onOpenView }) {
     try {
       saveSpotifyConfig(clientId, redirectUri)
       const url = await beginSpotifyAuth(clientId, redirectUri)
-      // Web returns to this tab with ?code=...; Android returns through zoitify://callback.
-      window.location.href = url
+      if (isNative()) {
+        // Android: open the official Spotify page in a Custom Tab (system browser),
+        // then return through the zoitify://callback link.
+        await Browser.open({ url })
+        setBusy(false)
+      } else {
+        // Web returns to this tab with ?code=...
+        window.location.href = url
+      }
     } catch (e) {
       setError((e && e.message) || 'Could not start Spotify login')
       setBusy(false)

@@ -2,13 +2,20 @@
 
 An ad-free **Android** music player with real YouTube Music playback, lossless add-ons and a modern Apple Music x Spotify style UI. No ads, no subscription, no telemetry. Your data stays on your device. The same code also runs in a browser for development.
 
-[**Download Zoitify 3.4.0 APK**](https://github.com/Auragotrukia/zoitify/releases/tag/v3.4.0)
+[**Download Zoitify 3.5.0 APK**](https://github.com/Auragotrukia/zoitify/releases/tag/v3.5.0)
 
 ![Zoitify home screen](docs/screenshots/v34-mobile-home.png)
 
 Mobile screens: [Welcome](docs/screenshots/v34-mobile-welcome.png) · [Home](docs/screenshots/v34-mobile-home.png) · [Full player](docs/screenshots/v34-mobile-player.png) · [Player layout](docs/screenshots/v34-mobile-player-classic.png) · [Profile](docs/screenshots/v34-mobile-profile.png) · [RPC customization](docs/screenshots/v34-mobile-rpc-preview.png) · [Playable free add-ons](docs/screenshots/v33-mobile-addons.png)
 
 > Zoitify is an independent project. It is not connected to or endorsed by Spotify, YouTube or any other player. The built-in catalog is original demo music made for this project and is no longer shown on Home. Spotify's public API has no scrobble endpoint, so Send listens to Spotify adds each song to a playlist called Zoitify Listens on your own account; Last.fm and ListenBrainz still receive real scrobbles.
+
+## What is new in 3.5.0 (Android)
+
+- **Kizzy/BitChord-style Discord RPC**: Zoitify now uses the same Discord connection method as Kizzy and BitChord's port of it. It identifies as the Discord web session (Android Chrome user agent, `X-Super-Properties`), not as the Discord Android app. Artwork is mirrored through Discord's external-assets endpoint (`mp:` keys), buttons are sent as labels plus `metadata.button_urls`, and activity type plus "show on small card" are supported. Heartbeat ACK watchdog and backoff reconnect added. See [docs/KIZZY-RPC.md](docs/KIZZY-RPC.md).
+- **RPC customization additions**: per-preset Discord Application ID (needed for artwork and buttons; make a free app at discord.com/developers/applications), activity type (Listening/Playing/Watching/Competing), what the small card shows, `{song_name}` / `{artist_name}` / `{album_name}` placeholders, and a preview that draws the buttons.
+- **Discord token**: the help text now says clearly that the token must come from the Discord web page, because the connection is now a web session. An in-app Discord login WebView is not included.
+- **Spotify login on Android fixed**: the Spotify login page now opens in the system browser Custom Tab (`@capacitor/browser`) and returns through `zoitify://callback`. Official OAuth PKCE with your own Client ID; no password is collected and no Spotify cookies are stored.
 
 ## What is new in 3.4.0 (Android)
 
@@ -70,19 +77,19 @@ Mobile screens: [Welcome](docs/screenshots/v34-mobile-welcome.png) · [Home](doc
 
 ## Download and install
 
-Get the APKs from the [v3.4.0 release](https://github.com/Auragotrukia/zoitify/releases/tag/v3.4.0) (earlier versions stay available too):
+Get the APKs from the [v3.5.0 release](https://github.com/Auragotrukia/zoitify/releases/tag/v3.5.0) (earlier versions stay available too):
 
 | File | Use |
 | --- | --- |
-| `Zoitify-3.4.0-arm64-v8a.apk` | Most phones (64-bit ARM) |
-| `Zoitify-3.4.0-armeabi-v7a.apk` | Older 32-bit ARM phones |
-| `Zoitify-3.4.0-universal.apk` | Any ARM phone, if you are not sure |
+| `Zoitify-3.5.0-arm64-v8a.apk` | Most phones (64-bit ARM) |
+| `Zoitify-3.5.0-armeabi-v7a.apk` | Older 32-bit ARM phones |
+| `Zoitify-3.5.0-universal.apk` | Any ARM phone, if you are not sure |
 
 | File | Size (bytes) | SHA-256 |
 | --- | --- | --- |
-| `Zoitify-3.4.0-arm64-v8a.apk` | 17,101,072 | `41ded40c45686fc6bcbd327750ba105b8bc62e81574df3e605b4d7343fdcc066` |
-| `Zoitify-3.4.0-armeabi-v7a.apk` | 17,099,850 | `f66290234214dce8cf5809dacd0d120b06fa2a257299089c1ae642b52000f862` |
-| `Zoitify-3.4.0-universal.apk` | 17,116,311 | `e54d8f196a5f47931e0559b052e0d004440601873a6a1151cf6b699c660c5d9a` |
+| `Zoitify-3.5.0-arm64-v8a.apk` | 17,103,438 | `7573f4504eda74be74719b79062a41c529cd6460bb205bd59b1d604bf6438cfa` |
+| `Zoitify-3.5.0-armeabi-v7a.apk` | 17,102,216 | `66f7e4c7757f314304e9fff45f64c638a74b6b15fe454b012a7f35af709c2f43` |
+| `Zoitify-3.5.0-universal.apk` | 17,118,677 | `4407a4d95b9d6bb84686c4480e2c1657f851a301d93e50f4c57316c45ebfc31a` |
 
 The app needs **Android 8.0 (API 26) or newer**. It is signed with a self-signed release key (bundled in `android/` so the same key can sign updates); Android will ask you to allow installs from your browser or file manager the first time.
 
@@ -218,7 +225,7 @@ cd android && ./gradlew assembleRelease  # needs ANDROID_HOME / local.properties
 
 Outputs in `android/app/build/outputs/apk/release/`: `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk` and `app-universal-release.apk`.
 
-- Package: `app.zoitify.music`, version 3.4.0 (versionCode 7), minSdk 26, targetSdk 37. Native build: NDK 28.2.13676358, CMake 3.22.1 (one small ABI tag library).
+- Package: `app.zoitify.music`, version 3.5.0 (versionCode 8), minSdk 26, targetSdk 37. Native build: NDK 28.2.13676358, CMake 3.22.1 (one small ABI tag library).
 - Native libraries: Media3 1.9.5 (ExoPlayer + session), InnerTubeX (JitPack build of `MetrolistGroup/innertubex` commit `9470423464`, GPL-3.0), Ktor 3.6.2. Gradle adds `https://jitpack.io` for InnerTubeX.
 - Signing key: `android/zoitify-release.keystore` with `android/keystore.properties` (alias `zoitify`, store/key password `zoitify123`). It is a self-signed app key bundled so releases can be updated in place; do not reuse it for anything else.
 - Signing certificate SHA-1: `147879498d93486d6a0a9e9705bf2eadcf7443a2`

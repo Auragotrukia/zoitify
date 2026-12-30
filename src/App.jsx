@@ -45,6 +45,7 @@ import { getUserIdentity } from './lib/identity'
 import { activePreset, buildCustomActivity } from './lib/rpcCustom'
 import { isNative } from './lib/http'
 import { App as CapApp } from '@capacitor/app'
+import { Browser } from '@capacitor/browser'
 import Icon from './components/Icons'
 import PlayerBar from './components/PlayerBar'
 import FullPlayer from './components/FullPlayer'
@@ -1508,6 +1509,11 @@ export default function App() {
         const url = event && event.url
         if (!url) return
         if (/^zoitify:\/\/callback/i.test(url) || /[?&]code=/.test(url)) {
+          try {
+            Browser.close().catch(() => {})
+          } catch (e) {
+            /* browser tab may already be closed */
+          }
           handleSpotifyCallback(url)
             .then((profile) => notify(profile ? `Logged in to Spotify as ${profile.name}` : 'Spotify login complete'))
             .catch((e) => notify((e && e.message) || 'Spotify login failed'))

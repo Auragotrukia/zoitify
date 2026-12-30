@@ -912,7 +912,7 @@ export default function SettingsSheet(p) {
             <section className="sheet-section">
               <h3>About Zoitify</h3>
               <p className="muted small">
-                Version 3.4.0. Zoitify is an ad-free music player for Android with a native Media3 playback engine.
+                Version 3.5.0. Zoitify is an ad-free music player for Android with a native Media3 playback engine.
                 Build ABI: {p.nativeAbi || 'web'}.
                 It has YouTube Music search and playback (InnerTubeX), real songs from YouTube Music, add-on sources
                 for lossless, hi-res and extra streams, an Apple Music style now-playing screen with live codec info,

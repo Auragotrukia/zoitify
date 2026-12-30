@@ -8,6 +8,8 @@ import {
   normalizePreset,
   normalizeRpcConfig,
   presetHasButtons,
+  presetNeedsAppId,
+  isValidApplicationId,
 } from '../lib/rpcCustom'
 
 function Switch({ checked, onChange, label }) {
@@ -63,9 +65,16 @@ function RpcPreview({ preset, track }) {
           ) : null}
         </div>
       </div>
-      {presetHasButtons(preset) ? (
+      {act && act.buttons && act.buttons.length ? (
+        <div className="rpc-preview-buttons" aria-hidden="true">
+          {act.buttons.map((b, i) => (
+            <span key={`${b}-${i}`}>{b}</span>
+          ))}
+        </div>
+      ) : null}
+      {presetNeedsAppId(preset) ? (
         <p className="rpc-preview-note">
-          Button labels are saved in this preset, but Discord does not show buttons on account connections, so they are not sent.
+          Add a Discord Application ID to show artwork and buttons. Without it, Discord shows only the text and time.
         </p>
       ) : null}
     </div>
@@ -129,9 +138,10 @@ export default function RpcCustomizePage({ integrations, setIntegrations, track,
           you type and apply to the live presence on the next update.
         </p>
         <p className="z-auth-note" style={{ margin: 0 }}>
-          Kizzy is a separate Android app. It does not publish an API, a service or a broadcast that other apps can call,
-          so Zoitify cannot connect to Kizzy itself. Zoitify uses the same Discord connection type and the same
-          customization fields Kizzy uses.
+          Zoitify uses the same Discord connection method as Kizzy and BitChord: the web-session identity, artwork
+          mirrored through Discord external assets, activity type and two buttons through application metadata. Kizzy is
+          a separate app with no API, so this is Zoitify's own connection, not a link to the Kizzy app. Artwork mirroring
+          and buttons need your own free Discord Application ID from discord.com/developers/applications.
         </p>
       </div>
 
@@ -208,6 +218,42 @@ export default function RpcCustomizePage({ integrations, setIntegrations, track,
           />
         </label>
         <label className="z-auth-field">
+          <span>Discord Application ID (needed for artwork and buttons)</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={20}
+            placeholder="e.g. 1234567890123456789"
+            value={preset.applicationId}
+            onChange={(e) => patchPreset({ applicationId: e.target.value.replace(/\D/g, '') })}
+            aria-label="Discord Application ID"
+          />
+        </label>
+        {preset.applicationId && !isValidApplicationId(preset.applicationId) ? (
+          <p className="z-auth-error">A Discord Application ID has 18 or 19 digits. Check it and try again.</p>
+        ) : null}
+        <p className="z-auth-note" style={{ margin: 0 }}>
+          Make a free app at discord.com/developers/applications, set its name to what you want Discord to show (for
+          example “Zoitify”), and copy its Application ID here. Discord uses that app's name and icon for your card.
+        </p>
+        <label className="z-auth-field">
+          <span>Activity type</span>
+          <select className="rpc-select" value={preset.activityType} onChange={(e) => patchPreset({ activityType: e.target.value })} aria-label="Activity type">
+            <option value="listening">Listening</option>
+            <option value="playing">Playing</option>
+            <option value="watching">Watching</option>
+            <option value="competing">Competing</option>
+          </select>
+        </label>
+        <label className="z-auth-field">
+          <span>Show on the small card</span>
+          <select className="rpc-select" value={preset.displayOn} onChange={(e) => patchPreset({ displayOn: e.target.value })} aria-label="What the small card shows">
+            <option value="details">Song (details)</option>
+            <option value="state">Artist / album (state)</option>
+            <option value="name">App name</option>
+          </select>
+        </label>
+        <label className="z-auth-field">
           <span>Details (first line)</span>
           <input
             type="text"
@@ -228,8 +274,8 @@ export default function RpcCustomizePage({ integrations, setIntegrations, track,
           />
         </label>
         <p className="z-auth-note" style={{ margin: 0 }}>
-          Placeholders: {RPC_PLACEHOLDERS.join(' ')}. The default state template ({'{artist} · {album}'}) follows the
-          switches below and drops empty parts.
+          Placeholders: {RPC_PLACEHOLDERS.join(' ')}. {`{song_name}`}, {`{artist_name}`} and {`{album_name}`} work too.
+          The default state template ({'{artist} · {album}'}) follows the switches below and drops empty parts.
         </p>
       </div>
 
@@ -305,14 +351,15 @@ export default function RpcCustomizePage({ integrations, setIntegrations, track,
       </div>
 
       <div className="z-auth-card subtle">
-        <h3>Buttons <em className="rpc-unsupported">Not sent on account connections</em></h3>
+        <h3>Buttons</h3>
         <p>
-          Discord only shows RPC buttons for game and app activities. Account (token) connections cannot show them, so
-          Zoitify keeps these fields in the preset but does not send them.
+          Up to two buttons, the same as Kizzy and BitChord. Each needs a label (cut to 32 characters) and an
+          http(s) link. Discord draws them only when this preset has a Discord Application ID. Invalid links are skipped
+          so one bad button never hides the whole card.
         </p>
         <label className="z-auth-field">
           <span>Button 1 label</span>
-          <input type="text" maxLength={32} value={preset.button1Label} onChange={(e) => patchPreset({ button1Label: e.target.value })} aria-label="Button 1 label" />
+          <input type="text" maxLength={64} value={preset.button1Label} onChange={(e) => patchPreset({ button1Label: e.target.value })} aria-label="Button 1 label" />
         </label>
         <label className="z-auth-field">
           <span>Button 1 destination (link)</span>
@@ -320,7 +367,7 @@ export default function RpcCustomizePage({ integrations, setIntegrations, track,
         </label>
         <label className="z-auth-field">
           <span>Button 2 label</span>
-          <input type="text" maxLength={32} value={preset.button2Label} onChange={(e) => patchPreset({ button2Label: e.target.value })} aria-label="Button 2 label" />
+          <input type="text" maxLength={64} value={preset.button2Label} onChange={(e) => patchPreset({ button2Label: e.target.value })} aria-label="Button 2 label" />
         </label>
         <label className="z-auth-field">
           <span>Button 2 destination (link)</span>

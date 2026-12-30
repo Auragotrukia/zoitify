@@ -3685,3 +3685,31 @@ button:disabled {
   object-fit: cover;
   border-radius: 10px;
 }
+
+/* 3.5: Kizzy/BitChord-style RPC preview buttons */
+.rpc-preview-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.rpc-preview-buttons span {
+  flex: 1 1 120px;
+  min-width: 0;
+  text-align: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #2b2d31;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #f4f4f5;
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-theme='light'] .rpc-preview-buttons span {
+  background: #eef0f4;
+  color: #111318;
+  border-color: rgba(15, 23, 42, 0.08);
+}
