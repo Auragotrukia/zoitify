@@ -1,0 +1,26 @@
+ext {
+    minSdkVersion = 26
+    compileSdkVersion = 37
+    targetSdkVersion = 37
+    androidxActivityVersion = '1.13.0'
+    androidxAppCompatVersion = '1.8.0'
+    androidxCoordinatorLayoutVersion = '1.3.0'
+    androidxCoreVersion = '1.19.1'
+    androidxFragmentVersion = '1.9.1'
+    coreSplashScreenVersion = '1.2.0'
+    androidxWebkitVersion = '1.17.1'
+    androidxWindowVersion = '1.5.1'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.3.0'
+    androidxEspressoCoreVersion = '3.7.0'
+    cordovaAndroidVersion = '15.1.0'
+    // Native playback and music source library versions.
+    media3Version = '1.9.5'
+    // JitPack build of innertubex main commit 9470423464 (2026-12-26). The
+    // v0.14.0 release artifact on JitPack does not contain YouTubeStreams /
+    // WebViewTokenProvider, so the commit build is used for stream resolution.
+    innerTubeXVersion = '9470423464'
+    ktorVersion = '3.6.2'
+    coroutinesVersion = '1.11.0'
+    serializationVersion = '1.13.0'
+}

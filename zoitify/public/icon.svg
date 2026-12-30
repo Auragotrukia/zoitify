@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Zoitify logo">
+  <defs>
+    <linearGradient id="zWhite" x1="0.1" y1="0" x2="0.95" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#f1f6f4"/>
+      <stop offset="1" stop-color="#9df5d2"/>
+    </linearGradient>
+    <linearGradient id="zMint" x1="0" y1="0.1" x2="1" y2="0.9">
+      <stop offset="0" stop-color="#8df9cf"/>
+      <stop offset="0.5" stop-color="#3fe0a2"/>
+      <stop offset="1" stop-color="#1fc98a"/>
+    </linearGradient>
+    <linearGradient id="zBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9afad3"/>
+      <stop offset="1" stop-color="#2ad591"/>
+    </linearGradient>
+    <linearGradient id="zFin" x1="0" y1="0.2" x2="1" y2="0.8">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d9fbee"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="#050506"/>
+  <!-- sound bars -->
+  <rect x="250" y="455" width="44" height="100" rx="22" fill="#eef2f0"/>
+  <rect x="317" y="404" width="48" height="202" rx="24" fill="#f5f7f6"/>
+  <rect x="384" y="350" width="48" height="262" rx="24" fill="url(#zBar)"/>
+  <!-- play shape -->
+  <path d="M486 322 Q486 294 512 303 L760 440 Q800 461 774 488 Q738 518 676 504 Q600 486 544 520 Q506 545 488 580 Q485 584 485 575 Z" fill="url(#zWhite)"/>
+  <!-- mint ribbon -->
+  <path d="M396 608 C482 622 544 582 604 536 C662 491 724 470 792 476 C760 502 706 510 654 538 C592 572 512 634 396 608 Z" fill="url(#zMint)"/>
+  <!-- lower fin -->
+  <path d="M496 692 C512 640 548 600 606 568 C664 536 722 514 768 497 C750 546 706 590 654 620 C604 650 550 674 496 692 Z" fill="url(#zFin)"/>
+</svg>

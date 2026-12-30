@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#071a2b"/>
+      <stop offset="0.5" stop-color="#0e3a46"/>
+      <stop offset="0.78" stop-color="#3d6470"/>
+      <stop offset="1" stop-color="#06141c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.5">
+      <stop offset="0" stop-color="#fff7d6"/>
+      <stop offset="0.35" stop-color="#ffc761"/>
+      <stop offset="0.7" stop-color="#ff8c3a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ff7a2f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.5" cy="0.45" r="0.5">
+      <stop offset="0" stop-color="#fff3c9"/>
+      <stop offset="0.4" stop-color="#ff9d4d"/>
+      <stop offset="1" stop-color="#ff7a2f" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blur"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="blur2"><feGaussianBlur stdDeviation="4"/></filter>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <g fill="#fff" opacity="0.5">
+    <circle cx="60" cy="50" r="1.3"/><circle cx="150" cy="90" r="1.6"/><circle cx="250" cy="40" r="1.1"/>
+    <circle cx="360" cy="80" r="1.4"/><circle cx="470" cy="45" r="1.2"/><circle cx="540" cy="120" r="1.7"/>
+    <circle cx="90" cy="160" r="1"/><circle cx="410" cy="150" r="1.1"/><circle cx="310" cy="130" r="0.9"/>
+  </g>
+  <!-- lanterns -->
+  <g filter="url(#blur)" opacity="0.85">
+    <circle cx="180" cy="250" r="80" fill="url(#glow)"/>
+    <circle cx="400" cy="180" r="62" fill="url(#glow2)"/>
+    <circle cx="300" cy="350" r="44" fill="url(#glow2)"/>
+    <circle cx="500" cy="330" r="40" fill="url(#glow2)"/>
+    <circle cx="90" cy="390" r="34" fill="url(#glow)"/>
+  </g>
+  <g filter="url(#blur2)">
+    <ellipse cx="180" cy="250" rx="34" ry="44" fill="#ffd57e"/>
+    <ellipse cx="400" cy="180" rx="26" ry="34" fill="#ffc66a"/>
+    <ellipse cx="300" cy="350" rx="18" ry="24" fill="#ffcf7a"/>
+    <ellipse cx="500" cy="330" rx="16" ry="21" fill="#ffbf63"/>
+    <ellipse cx="90" cy="390" rx="14" ry="18" fill="#ffc873"/>
+  </g>
+  <g stroke="#3a2313" stroke-width="3" opacity="0.7" fill="none">
+    <path d="M162 214 A 26 26 0 0 1 198 214"/><path d="M385 152 A 20 20 0 0 1 415 152"/>
+    <path d="M289 331 A 14 14 0 0 1 311 331"/><path d="M490 314 A 12 12 0 0 1 510 314"/>
+    <path d="M80 376 A 11 11 0 0 1 100 376"/>
+  </g>
+  <!-- water line -->
+  <path d="M0 430 Q 150 418 300 430 T 600 430 L600 600 L0 600 Z" fill="#081a22" opacity="0.85"/>
+  <g filter="url(#blur)" opacity="0.5">
+    <ellipse cx="180" cy="490" rx="36" ry="56" fill="#ff9a45"/>
+    <ellipse cx="400" cy="460" rx="26" ry="38" fill="#ff9a45"/>
+    <ellipse cx="300" cy="530" rx="18" ry="26" fill="#ffb45e"/>
+    <ellipse cx="500" cy="510" rx="14" ry="22" fill="#ff9a45"/>
+  </g>
+  <g stroke="#ffc16b" stroke-width="2" opacity="0.4" fill="none">
+    <path d="M60 470 Q 120 462 190 470"/><path d="M250 500 Q 300 492 350 500"/><path d="M420 540 Q 470 532 530 540"/>
+  </g>
+  <text x="34" y="565" font-family="Arial, Helvetica, sans-serif" font-size="15" letter-spacing="6" fill="#ffe4bd" opacity="0.85">PAPER LANTERNS</text>
+</svg>

@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Zoitify</string>
+    <string name="title_activity_main">Zoitify</string>
+    <string name="package_name">app.zoitify.music</string>
+    <string name="custom_url_scheme">app.zoitify.music</string>
+    <string name="discord_login_title">Sign in to Discord</string>
+    <string name="discord_login_cancel">Cancel</string>
+    <string name="discord_login_no_token">Discord did not finish signing in. Try again, or paste a token.</string>
+</resources>
