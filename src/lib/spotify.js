@@ -18,6 +18,7 @@ const SCOPES = [
   'playlist-read-collaborative',
   'user-library-read',
   'user-read-playback-state',
+  'user-read-currently-playing',
   'user-modify-playback-state',
   'playlist-modify-private',
   'playlist-modify-public',
@@ -413,4 +414,22 @@ export async function createSpotifyPlayer(handlers = {}) {
   const ok = await player.connect()
   if (!ok) throw new Error('Spotify player could not connect')
   return player
+}
+
+// Official currently-playing state from Spotify. Only a real API answer of
+// currently_playing_type === "ad" (with no track or episode item) counts as an
+// advertisement. A missing title or a normal song never counts as an ad.
+export async function getSpotifyCurrentlyPlaying() {
+  // spotifyApi returns response data, or null for 204/202 empty replies.
+  const d = await spotifyApi('/me/player/currently-playing?additional_types=track,episode')
+  if (!d || typeof d !== 'object') return { playing: false, type: '', isAd: false, adId: '', trackName: '' }
+  const type = String(d.currently_playing_type || (d.item && d.item.type) || '').toLowerCase()
+  const isAd = type === 'ad' && !d.item && !d.track
+  return {
+    playing: !!d.is_playing,
+    type: isAd ? 'ad' : type,
+    isAd,
+    adId: isAd ? String(d.timestamp || 'ad') : '',
+    trackName: (d.item && d.item.name) || '',
+  }
 }

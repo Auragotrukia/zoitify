@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Icon from './Icons'
 import IntegrationsPanel from './IntegrationsPanel'
 import AddonsPanel from './AddonsPanel'
-import { DiscordAuthPage, SpotifyAuthPage } from './AccountAuth'
+import { DiscordAuthPage, SpotifyAuthPage, YouTubeMusicAuthPage } from './AccountAuth'
+import RpcCustomizePage from './RpcCustomize'
 import { getSpotify, subscribeSpotify } from '../lib/spotify'
-import { getUserIdentity } from '../lib/identity'
+import { getUserIdentity, resizeImageFile } from '../lib/identity'
 import { EQ_BANDS, EQ_PRESETS } from '../lib/audio'
 import { formatTime } from '../data/catalog'
 
@@ -18,15 +19,22 @@ const TABS = [
   { id: 'addons', label: 'Add-ons', icon: 'puzzle' },
   { id: 'data', label: 'Privacy', icon: 'lock' },
   { id: 'about', label: 'About', icon: 'note' },
-  { id: 'discord', label: 'Discord', icon: 'discord' },
+  { id: 'discord', label: 'Discord RPC', icon: 'discord' },
   { id: 'spotify', label: 'Spotify', icon: 'note' },
+  { id: 'player', label: 'Player', icon: 'note' },
+  { id: 'rpc', label: 'RPC customization', icon: 'discord' },
+  { id: 'youtube', label: 'YouTube Music', icon: 'note' },
 ]
 const HUB_ROWS = [
-  { tab: 'look', label: 'Appearance', sub: 'Themes, colours, UI', icon: 'palette', tone: 'violet' },
-  { tab: 'sound', label: 'Playback', sub: 'Audio quality, crossfade', icon: 'note', tone: 'green' },
-  { tab: 'connect', label: 'Integrations', sub: 'Discord, Spotify, Last.fm', icon: 'link', tone: 'blue' },
-  { tab: 'addons', label: 'Add-ons', sub: 'Extend with add-ons', icon: 'puzzle', tone: 'pink' },
-  { tab: 'data', label: 'Privacy', sub: 'Data & permissions', icon: 'lock', tone: 'amber' },
+  { tab: 'look', label: 'Appearance', sub: 'Theme, accent, player style', icon: 'palette', tone: 'violet' },
+  { tab: 'player', label: 'Player', sub: 'Layout, artwork size, speed', icon: 'note', tone: 'green' },
+  { tab: 'sound', label: 'Playback & audio', sub: 'Equalizer, crossfade, quality', icon: 'sliders', tone: 'blue' },
+  { tab: 'connect', label: 'Integrations', sub: 'Discord, Spotify, Last.fm, ListenBrainz', icon: 'link', tone: 'blue' },
+  { tab: 'discord', label: 'Discord RPC', sub: 'Connection and presence', icon: 'discord', tone: 'violet' },
+  { tab: 'spotify', label: 'Spotify', sub: 'Login, library, send listens', icon: 'note', tone: 'green' },
+  { tab: 'youtube', label: 'YouTube Music', sub: 'InnerTubeX status and limits', icon: 'note', tone: 'pink' },
+  { tab: 'addons', label: 'Add-ons', sub: 'Installed add-ons, install, update', icon: 'puzzle', tone: 'pink' },
+  { tab: 'data', label: 'Privacy & storage', sub: 'Backup, downloads, data', icon: 'lock', tone: 'amber' },
   { tab: 'about', label: 'About', sub: 'App info, version', icon: 'note', tone: 'blue' },
 ]
 const ACCENTS = [
@@ -91,7 +99,7 @@ const THEMES = [
   {
     id: 'liquid-glass',
     name: 'Liquid Glass',
-    hint: 'Frosted, glossy, glowing glass',
+    hint: 'Optional glossy theme · not the default',
     bg: 'linear-gradient(135deg, #0e1b33, #3a2f7a 55%, #0d4a44)',
     a: '#6ff2c4',
     b: 'rgba(255,255,255,0.4)',
@@ -198,6 +206,19 @@ export default function SettingsSheet(p) {
     setSettings((s) => ({ ...s, eqPreset: 'Custom', eq: s.eq.map((v, i) => (i === idx ? value : v)) }))
   }
   const setCrossfade = (v) => setSettings((s) => ({ ...s, crossfade: v }))
+  const profilePhotoRef = useRef(null)
+  const onPickProfilePhoto = async (e) => {
+    const file = e.target.files && e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const dataUrl = await resizeImageFile(file, 320)
+      setSettings((prev) => ({ ...prev, profileImage: dataUrl }))
+      if (p.notify) p.notify('Profile picture updated')
+    } catch (err) {
+      if (p.notify) p.notify((err && err.message) || 'Could not read that picture')
+    }
+  }
   const setHomeSection = (id, on) =>
     setSettings((s) => ({ ...s, homeSections: { ...(s.homeSections || {}), [id]: on } }))
 
@@ -248,7 +269,6 @@ export default function SettingsSheet(p) {
                   <strong>{identity.name}</strong>
                   <span>{identity.sub}</span>
                 </span>
-                <span className="z-profile-crown">{identity.source || 'Guest'}</span>
               </div>
 
               <div className="z-name-edit">
@@ -265,6 +285,17 @@ export default function SettingsSheet(p) {
                   />
                 </label>
                 <p>Shown on Home in the greeting. Leave it empty to use your Discord or Spotify name.</p>
+                <div className="z-photo-row">
+                  <button type="button" className="chip" onClick={() => profilePhotoRef.current && profilePhotoRef.current.click()}>
+                    {settings.profileImage ? 'Change photo' : 'Add photo'}
+                  </button>
+                  {settings.profileImage ? (
+                    <button type="button" className="chip" onClick={() => setSettings((prev) => ({ ...prev, profileImage: '' }))}>
+                      Remove photo
+                    </button>
+                  ) : null}
+                  <input ref={profilePhotoRef} type="file" accept="image/*" hidden onChange={onPickProfilePhoto} />
+                </div>
               </div>
 
               <div className="z-account-strip">
@@ -324,7 +355,94 @@ export default function SettingsSheet(p) {
               integrations={p.integrations}
               setIntegrations={p.setIntegrations}
               notify={p.notify}
+              onOpenRpc={() => setTab('rpc')}
             />
+          )}
+
+          {tab === 'rpc' && (
+            <RpcCustomizePage
+              integrations={p.integrations}
+              setIntegrations={p.setIntegrations}
+              notify={p.notify}
+              track={p.nowPlaying || null}
+            />
+          )}
+
+          {tab === 'youtube' && (
+            <YouTubeMusicAuthPage hasNative={!!p.hasNative} onOpenView={p.onOpenView} />
+          )}
+
+          {tab === 'player' && (
+            <>
+              <section className="sheet-section">
+                <h3>Player layout</h3>
+                <p className="muted small">Pick how the full player sits on the screen. All layouts keep the same controls, queue, lyrics and audio info.</p>
+                <div className="style-grid">
+                  {LAYOUTS.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      className={`style-card ${(settings.playerLayout || 'stack') === l.id ? 'active' : ''}`}
+                      onClick={() => setSettings((prev) => ({ ...prev, playerLayout: l.id }))}
+                      aria-pressed={(settings.playerLayout || 'stack') === l.id}
+                    >
+                      <span className={`style-preview ${l.id}`} aria-hidden="true"><i /><i /></span>
+                      <strong>{l.label}</strong>
+                      <span>{l.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+              <section className="sheet-section">
+                <h3>Artwork and background</h3>
+                <div className="setting-row">
+                  <div className="setting-label"><strong>Artwork size</strong><span>Size of the cover in the full player.</span></div>
+                  <div className="chip-row">
+                    {[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']].map(([id, label]) => (
+                      <button key={id} type="button" className={`chip ${(settings.artSize || 'large') === id ? 'active' : ''}`} onClick={() => setSettings((prev) => ({ ...prev, artSize: id }))} aria-pressed={(settings.artSize || 'large') === id}>{label}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <div className="setting-label"><strong>Background</strong><span>Follow the song cover, or use a flat dark background.</span></div>
+                  <div className="chip-row">
+                    {[['artwork', 'Artwork'], ['solid', 'Solid']].map(([id, label]) => (
+                      <button key={id} type="button" className={`chip ${(settings.playerBg || 'artwork') === id ? 'active' : ''}`} onClick={() => setSettings((prev) => ({ ...prev, playerBg: id }))} aria-pressed={(settings.playerBg || 'artwork') === id}>{label}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <div className="setting-label"><strong>Dynamic artwork background</strong><span>Blur the cover behind the player. Turn off if your phone is slow.</span></div>
+                  <div className="chip-row">
+                    <button type="button" className={`chip ${settings.dynArtBg !== false ? 'active' : ''}`} onClick={() => setSettings((prev) => ({ ...prev, dynArtBg: !(prev.dynArtBg !== false) }))} aria-pressed={settings.dynArtBg !== false}>
+                      {settings.dynArtBg !== false ? 'On' : 'Off'}
+                    </button>
+                  </div>
+                </div>
+              </section>
+              <section className="sheet-section">
+                <h3>Playback speed and sleep</h3>
+                <div className="setting-row">
+                  <div className="setting-label"><strong>Speed</strong><span>Changes the playback rate. Pitch stays locked when Pitch lock is on.</span></div>
+                  <div className="chip-row">
+                    {SPEEDS.map((v) => (
+                      <button key={v} type="button" className={`chip ${Number(settings.speed || 1) === v ? 'active' : ''}`} onClick={() => setSettings((prev) => ({ ...prev, speed: v }))} aria-pressed={Number(settings.speed || 1) === v}>{v}x</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <div className="setting-label"><strong>Sleep timer</strong><span>{p.sleepRemaining != null ? `Ends in ${formatTime(p.sleepRemaining)}` : 'Fade out and pause after a set time.'}</span></div>
+                  <div className="chip-row">
+                    {SLEEP_CHOICES.map((min) => (
+                      <button key={min} type="button" className="chip" onClick={() => p.onSetSleep && p.onSetSleep(min)}>{min}m</button>
+                    ))}
+                    {p.sleepRemaining != null ? (
+                      <button type="button" className="chip active" onClick={() => p.onSetSleep && p.onSetSleep(null)}>Cancel</button>
+                    ) : null}
+                  </div>
+                </div>
+              </section>
+            </>
           )}
 
           {tab === 'spotify' && (
@@ -567,10 +685,10 @@ export default function SettingsSheet(p) {
             <>
               <section className="sheet-section">
                 <h3>Theme</h3>
-                <p className="muted small">Change the colors and surfaces of the whole app. Liquid Glass adds frosted, glossy panels.</p>
+                <p className="muted small">Midnight is the clean default. Liquid Glass and Frost are optional glass themes.</p>
                 <div className="theme-grid" role="radiogroup" aria-label="App theme">
                   {THEMES.map((t) => {
-                    const active = (settings.theme || 'liquid-glass') === t.id
+                    const active = (settings.theme || 'midnight') === t.id
                     return (
                       <button
                         key={t.id}
@@ -794,7 +912,7 @@ export default function SettingsSheet(p) {
             <section className="sheet-section">
               <h3>About Zoitify</h3>
               <p className="muted small">
-                Version 3.3.0. Zoitify is an ad-free music player for Android with a native Media3 playback engine.
+                Version 3.4.0. Zoitify is an ad-free music player for Android with a native Media3 playback engine.
                 Build ABI: {p.nativeAbi || 'web'}.
                 It has YouTube Music search and playback (InnerTubeX), real songs from YouTube Music, add-on sources
                 for lossless, hi-res and extra streams, an Apple Music style now-playing screen with live codec info,

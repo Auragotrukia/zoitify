@@ -40,7 +40,7 @@ function StatusPill({ tone, children }) {
 
 /* ------------------------------------------------------------ Discord login page */
 
-export function DiscordAuthPage({ integrations, setIntegrations, notify }) {
+export function DiscordAuthPage({ integrations, setIntegrations, notify, onOpenRpc }) {
   const discord = useSyncExternalStore(subscribeDiscord, getDiscordState)
   const dc = (integrations && integrations.discord) || {}
   const pr = (integrations && integrations.presence) || {}
@@ -165,6 +165,12 @@ export function DiscordAuthPage({ integrations, setIntegrations, notify }) {
               label="Show audio quality in Discord presence"
             />
           </div>
+
+          <div className="z-auth-actions">
+            <button type="button" className="z-auth-btn primary discord" onClick={() => onOpenRpc && onOpenRpc()}>
+              <Icon name="sliders" size={17} /> Customize RPC
+            </button>
+          </div>
         </>
       ) : (
         <>
@@ -212,6 +218,78 @@ export function DiscordAuthPage({ integrations, setIntegrations, notify }) {
           </p>
         </>
       )}
+
+      <div className="z-auth-card subtle">
+        <h3>Kizzy</h3>
+        <p>
+          Kizzy is a separate Discord Rich Presence app for Android. Its repository and docs list no public API, service
+          or broadcast for other apps to connect to, so Zoitify cannot connect to Kizzy or control it. Zoitify uses the
+          same Discord connection type that Kizzy uses for custom presence. After you sign in above, open
+          Customize RPC to set the app name, text, artwork and presets.
+        </p>
+        <div className="z-auth-actions">
+          <button type="button" className="z-auth-btn ghost" onClick={() => onOpenRpc && onOpenRpc()}>
+            <Icon name="sliders" size={16} /> Open RPC customization
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------ YouTube Music page */
+
+export function YouTubeMusicAuthPage({ hasNative, onOpenView }) {
+  return (
+    <div className="z-auth z-auth-ytm">
+      <div className="z-auth-hero">
+        <span className="z-auth-logo ytm">
+          <Icon name="note" size={36} />
+        </span>
+        <h2>YouTube Music</h2>
+        <p>
+          Search and stream playback use the built-in InnerTubeX library. You do not need an account to search or play
+          songs.
+        </p>
+      </div>
+
+      <div className="z-account-card">
+        <span className="z-account-avatar">
+          <Icon name="note" size={24} />
+        </span>
+        <span className="z-account-text">
+          <strong>No account connected</strong>
+          <span>{hasNative ? 'InnerTubeX is active on this device' : 'Browser preview · search uses the public Deezer catalog'}</span>
+        </span>
+        <StatusPill tone="off">Sign-in not available</StatusPill>
+      </div>
+
+      <div className="z-auth-card subtle">
+        <h3>Why account sign-in is not here</h3>
+        <p>
+          Google does not offer an OAuth login flow for the InnerTube API that YouTube Music clients use. InnerTubeX
+          supports authenticated sessions only with Google account cookies (including SAPISID values) that you would
+          have to export from a browser. Zoitify will not ask for your Google password and will not store those
+          credentials. So there is no secure connect button to offer.
+        </p>
+        <p>
+          What works without an account: search, Home real-song picks, stream playback, queue, lyrics, playlists and
+          liked songs stored on this device, plus scrobbling to Last.fm and ListenBrainz.
+        </p>
+        <p className="z-auth-note" style={{ margin: 0 }}>
+          Not available here: your YouTube Music playlists, your liked music from YouTube, and YouTube-based personal
+          recommendations. You can import a playlist as local files or add-on tracks instead.
+        </p>
+      </div>
+
+      <div className="z-auth-actions">
+        <button type="button" className="z-auth-btn ghost" onClick={() => onOpenView && onOpenView('search')}>
+          <Icon name="search" size={16} /> Search YouTube Music songs
+        </button>
+        <button type="button" className="z-auth-btn ghost" onClick={() => onOpenView && onOpenView('library')}>
+          <Icon name="library" size={16} /> Open my library
+        </button>
+      </div>
     </div>
   )
 }
@@ -299,8 +377,7 @@ export function SpotifyAuthPage({ notify, onOpenView }) {
             <span className="z-auth-row-text">
               <strong>Send listens to Spotify</strong>
               <span>
-                Adds each song you finish in Zoitify to the public-free playlist “Zoitify Listens” on your Spotify
-                account.
+                Adds each song you finish in Zoitify to a private playlist “Zoitify Listens” on your Spotify account.
               </span>
             </span>
             <Switch checked={sendListens} onChange={toggleSend} label="Send listens to Spotify" />
@@ -327,6 +404,15 @@ export function SpotifyAuthPage({ notify, onOpenView }) {
                 <Icon name="note" size={16} /> Open my Spotify library
               </button>
             </div>
+          </div>
+
+          <div className="z-auth-card subtle">
+            <h3>Spotify ads</h3>
+            <p>
+              When Spotify reports an advertisement on your account through the official currently-playing API, Zoitify
+              shows a small notice that you can dismiss. Zoitify never skips, blocks or hides ads, and it never marks a
+              normal song as an ad.
+            </p>
           </div>
 
           <p className="z-auth-note">

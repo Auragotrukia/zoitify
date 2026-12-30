@@ -38,15 +38,18 @@ import {
   subscribeSpotify,
   isSpotifyConnected,
   sendListenToSpotify,
+  getSpotifyCurrentlyPlaying,
 } from './lib/spotify'
 import { fetchRealChart, searchRealSongs } from './lib/realSongs'
 import { getUserIdentity } from './lib/identity'
+import { activePreset, buildCustomActivity } from './lib/rpcCustom'
 import { isNative } from './lib/http'
 import { App as CapApp } from '@capacitor/app'
 import Icon from './components/Icons'
 import PlayerBar from './components/PlayerBar'
 import FullPlayer from './components/FullPlayer'
 import SettingsSheet from './components/SettingsSheet'
+import Welcome from './components/Welcome'
 import AddToPlaylistModal from './components/AddToPlaylistModal'
 import { AddonsView, SpotifyView, YtMusicView } from './components/ServicesView'
 import { ReplayView, HistoryView } from './components/Insights'
@@ -90,6 +93,7 @@ const freshIntegrations = () => ({
     showQuality: false,
   },
   discord: { token: '', username: '', globalName: '', userId: '', avatar: '' },
+  rpc: null,
 })
 
 function loadSaved() {
@@ -111,6 +115,7 @@ function loadIntegrations() {
       listenbrainz: { ...base.listenbrainz, ...(saved.listenbrainz || {}) },
       presence: { ...base.presence, ...(saved.presence || {}) },
       discord: { ...base.discord, ...(saved.discord || {}) },
+      rpc: saved.rpc || null,
     }
   } catch (e) {
     return base
@@ -179,7 +184,12 @@ export default function App() {
       blur: 'full',
       wordLyrics: true,
       lyricOffset: 0,
-      theme: 'liquid-glass',
+      theme: 'midnight',
+      onboarded: false,
+      profileImage: '',
+      artSize: 'large',
+      playerBg: 'artwork',
+      gapless: false,
       ...s,
       homeSections: { ...DEFAULT_HOME_SECTIONS, ...(s.homeSections || {}) },
     }
@@ -204,6 +214,8 @@ export default function App() {
   const [sleepRemaining, setSleepRemaining] = useState(null)
   const [query, setQuery] = useState('')
   const [fromLabel, setFromLabel] = useState('Zoitify')
+  const [spotifyAd, setSpotifyAd] = useState(null)
+  const [adDismissed, setAdDismissed] = useState(false)
 
   const spotifySnap = useSyncExternalStore(subscribeSpotify, getSpotify)
   const identity = useMemo(
@@ -356,7 +368,7 @@ export default function App() {
   }, [addons])
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', settings.theme || 'liquid-glass')
+    document.documentElement.setAttribute('data-theme', settings.theme || 'midnight')
   }, [settings.theme])
 
   // Optional accent colour override (works with every theme).
@@ -518,22 +530,28 @@ export default function App() {
     } catch (e) {
       coverUrl = ''
     }
-    const act = buildDiscordActivity({
-      title: currentTrack.title,
-      artist: artistNameOf(currentTrack),
-      album: album ? album.title : currentTrack.album || '',
-      extra: cfg.showQuality
-        ? currentTrack.isLocal
-          ? 'Local file'
-          : currentTrack.isAddon
-            ? 'Add-on stream'
-            : 'MP3 128 kbps'
-        : '',
-      coverUrl,
-      isPlaying,
-      duration: dur,
-      position: Math.min(timeRef.current, dur),
-    })
+    const qualityLine = cfg.showQuality
+      ? currentTrack.isLocal
+        ? 'Local file'
+        : currentTrack.isAddon
+          ? 'Add-on stream'
+          : 'MP3 128 kbps'
+      : ''
+    const preset = activePreset(integrations.rpc)
+    const act = buildCustomActivity(
+      {
+        title: currentTrack.title,
+        artist: artistNameOf(currentTrack),
+        album: album ? album.title : currentTrack.album || '',
+        extra: qualityLine,
+        qualityLine,
+        coverUrl,
+        isPlaying,
+        duration: dur,
+        position: Math.min(timeRef.current, dur),
+      },
+      preset,
+    )
     setDiscordActivity(act)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -543,7 +561,41 @@ export default function App() {
     integrations.presence.enabled,
     integrations.presence.showQuality,
     integrations.discord && integrations.discord.token,
+    integrations.rpc,
   ])
+
+  /* ------------------------------------------------------------ Spotify ad notice (official API only) */
+  const spotifyConnectedNow = isSpotifyConnected()
+  useEffect(() => {
+    if (!spotifyConnectedNow) {
+      setSpotifyAd(null)
+      return undefined
+    }
+    let stopped = false
+    const check = async () => {
+      try {
+        const r = await getSpotifyCurrentlyPlaying()
+        if (stopped) return
+        if (r && r.isAd) {
+          setSpotifyAd((prev) => {
+            if (prev && prev.adId === r.adId) return prev
+            setAdDismissed(false)
+            return { adId: r.adId || String(Date.now()) }
+          })
+        } else {
+          setSpotifyAd(null)
+        }
+      } catch (e) {
+        /* offline or no Premium: no notice */
+      }
+    }
+    check()
+    const id = setInterval(check, 20000)
+    return () => {
+      stopped = true
+      clearInterval(id)
+    }
+  }, [spotifyConnectedNow])
 
   /* ------------------------------------------------------------ sleep timer */
   useEffect(() => {
@@ -1674,6 +1726,18 @@ export default function App() {
     setShowSettings(true)
   }
 
+  if (!settings.onboarded) {
+    return (
+      <Welcome
+        initialName={settings.profileName || ''}
+        initialImage={settings.profileImage || ''}
+        onDone={({ profileName, profileImage }) => {
+          setSettings((s) => ({ ...s, profileName, profileImage, onboarded: true }))
+        }}
+      />
+    )
+  }
+
   return (
     <UiContext.Provider value={uiValue}>
       <div className="z-app">
@@ -1796,6 +1860,29 @@ export default function App() {
             }}
             hasNative={hasNativePlayback()}
             nativeAbi={nativeAbi}
+            nowPlaying={
+              currentTrack
+                ? (() => {
+                    const al = albumOf(currentTrack)
+                    const rawCover = (al && al.cover) || currentTrack.cover || ''
+                    let cu = ''
+                    try {
+                      cu = rawCover ? (/^(https?:|data:)/i.test(rawCover) ? rawCover : new URL(rawCover, window.location.origin).href) : ''
+                    } catch (e) {
+                      cu = ''
+                    }
+                    return {
+                      title: currentTrack.title,
+                      artist: artistNameOf(currentTrack),
+                      album: (al && al.title) || currentTrack.album || '',
+                      coverUrl: cu,
+                      duration: duration || currentTrack.duration || 0,
+                      position: currentTime,
+                      isPlaying,
+                    }
+                  })()
+                : null
+            }
           />
         )}
 
@@ -1825,6 +1912,8 @@ export default function App() {
             byId={byId}
             tab={fpTab}
             settings={settings}
+            setSettings={setSettings}
+            onSetSleep={setSleep}
             notify={notify}
             onClose={() => setFullPlayer(false)}
             onOpenSettings={playerProps.onOpenSettings}
@@ -1843,6 +1932,16 @@ export default function App() {
             spotifyConnected={isSpotifyConnected()}
             onSendSpotify={() => sendCurrentToSpotify(currentTrack)}
           />
+        )}
+
+        {spotifyAd && !adDismissed && (
+          <div className="z-ad-notice" role="status">
+            <Icon name="spotify" size={15} />
+            <span>An advertisement is currently playing in Spotify.</span>
+            <button type="button" className="z-ad-dismiss" onClick={() => setAdDismissed(true)} aria-label="Dismiss advertisement notice">
+              Dismiss
+            </button>
+          </div>
         )}
 
         {toast && (

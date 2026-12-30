@@ -10,7 +10,12 @@ const KEY = 'zoitify:addons:v1'
 
 // Add-on interface version supported by this app. See docs/ADDONS.md.
 export const ADDON_API_VERSION = 2
-export const APP_VERSION = '3.3.0'
+
+// Add-on categories. "module" says what part of the app an add-on feeds.
+// Only the "tracks" capability plays audio today; the other modules are
+// reserved names in the SDK (docs/ADDONS.md) and are shown as declared only.
+export const ADDON_CATEGORIES = ['streaming', 'metadata', 'lyrics', 'artwork', 'discovery', 'scrobbling', 'playback', 'other']
+export const APP_VERSION = '3.4.0'
 
 // Compare dotted versions ("1.2.0" > "1.10.0" is false): returns -1, 0 or 1.
 export function compareVersions(a, b) {
@@ -29,7 +34,11 @@ export const SAMPLE_ADDON = {
   id: 'archive-gems',
   name: 'Archive Gems',
   version: '1.0.0',
+  developer: 'Zoitify',
+  category: 'streaming',
   description: 'Public music from the Internet Archive. Free Culture audio, streamed straight from archive.org.',
+  capabilities: ['tracks'],
+  permissions: ['network:archive.org'],
   tracks: [
     {
       title: 'Indian ghost train (for Maurice Blanchot)',
@@ -144,6 +153,8 @@ export function normalizeManifest(input) {
     description: str(data.description, 300),
     apiVersion,
     minAppVersion,
+    developer: str(data.developer || data.author, 60),
+    category: ADDON_CATEGORIES.includes(str(data.category, 20)) ? str(data.category, 20) : 'other',
     // What the add-on provides. "tracks" is the only capability implemented today.
     capabilities: list(data.capabilities, 8) .length ? list(data.capabilities, 8) : ['tracks'],
     // What the add-on asks for. Declarative add-ons cannot run code, so this is informational.

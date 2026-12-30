@@ -25,6 +25,53 @@ export default function FullPlayer(p) {
   const stats = (p.engine && p.engine.getStats && p.engine.getStats()) || null
   const badge = stats && stats.badge
   const accent = (album && album.color) || '#7c5cff'
+  const layout = s.playerLayout || 'stack'
+  const artSize = s.artSize || 'large'
+  const bgMode = s.playerBg || 'artwork'
+  const showArtBg = bgMode === 'artwork' && s.dynArtBg !== false && track
+  let coverUrl = ''
+  if (track) {
+    const base = (album && album.cover) || track.cover || ''
+    if (base) {
+      try {
+        coverUrl = /^(https?:|data:)/i.test(base) ? base : new URL(base, window.location.origin).href
+      } catch (e) {
+        coverUrl = ''
+      }
+    }
+  }
+  const SPEEDS = [0.75, 1, 1.25, 1.5, 2]
+  const CROSSFADES = [0, 2, 4, 6, 8, 12]
+  const SLEEPS = [15, 30, 45, 60]
+  const cycleSpeed = () => {
+    if (!p.setSettings) return
+    const cur = Number(s.speed || 1)
+    const next = SPEEDS[(SPEEDS.indexOf(cur) + 1) % SPEEDS.length]
+    p.setSettings((prev) => ({ ...prev, speed: next }))
+    if (p.notify) p.notify(`Speed ${next}x`)
+  }
+  const cycleCrossfade = () => {
+    if (!p.setSettings) return
+    const cur = Number(s.crossfade || 0)
+    const next = CROSSFADES[(CROSSFADES.indexOf(cur) + 1) % CROSSFADES.length]
+    p.setSettings((prev) => ({ ...prev, crossfade: next }))
+    if (p.notify) p.notify(next ? `Crossfade ${next}s` : 'Crossfade off')
+  }
+  const cycleSleep = () => {
+    if (!p.onSetSleep) return
+    if (p.sleepRemaining != null) {
+      p.onSetSleep(null)
+      return
+    }
+    p.onSetSleep(SLEEPS[1])
+  }
+  const cycleLayout = () => {
+    if (!p.setSettings) return
+    const order = ['stack', 'classic', 'lyric']
+    const next = order[(order.indexOf(layout) + 1) % order.length]
+    p.setSettings((prev) => ({ ...prev, playerLayout: next }))
+    if (p.notify) p.notify(`Layout: ${next === 'stack' ? 'Studio' : next === 'classic' ? 'Classic' : 'Lyrics'}`)
+  }
 
   const shareLyrics = async () => {
     if (!track) return
@@ -53,8 +100,12 @@ export default function FullPlayer(p) {
   }
 
   return (
-    <div className="z-fullplayer" role="dialog" aria-modal="true" aria-label="Full player" style={{ '--fp-accent': accent }}>
+    <div className={`z-fullplayer z-fp-layout-${layout} z-fp-art-${artSize} ${bgMode === 'solid' ? 'z-fp-bg-solid' : ''}`} role="dialog" aria-modal="true" aria-label="Full player" style={{ '--fp-accent': accent }}>
       <div className="z-fp-glow" aria-hidden="true" />
+      {showArtBg && coverUrl ? (
+        <div className="z-fp-bg" aria-hidden="true" style={{ backgroundImage: `url("${coverUrl}")` }} />
+      ) : null}
+      <div className="z-fp-scrim" aria-hidden="true" />
 
       <header className="z-fp-head">
         <button type="button" className="z-icon-btn" onClick={p.onClose} aria-label="Close full player">
@@ -158,6 +209,25 @@ export default function FullPlayer(p) {
                 aria-label={`Repeat: ${p.repeat}`}
               >
                 <Icon name={p.repeat === 'one' ? 'repeat1' : 'repeat'} size={21} />
+              </button>
+            </div>
+
+            <div className="z-fp-quickrow" aria-label="Quick player controls">
+              <button type="button" className="z-fp-quick" onClick={cycleSpeed} title="Playback speed">
+                <span className="z-fp-quick-k">Speed</span>
+                <span className="z-fp-quick-v">{Number(s.speed || 1)}x</span>
+              </button>
+              <button type="button" className="z-fp-quick" onClick={cycleCrossfade} title="Crossfade">
+                <span className="z-fp-quick-k">Crossfade</span>
+                <span className="z-fp-quick-v">{Number(s.crossfade || 0) ? `${Number(s.crossfade)}s` : 'Off'}</span>
+              </button>
+              <button type="button" className={`z-fp-quick ${p.sleepRemaining != null ? 'on' : ''}`} onClick={cycleSleep} title="Sleep timer">
+                <span className="z-fp-quick-k">Sleep</span>
+                <span className="z-fp-quick-v">{p.sleepRemaining != null ? formatTime(p.sleepRemaining) : 'Off'}</span>
+              </button>
+              <button type="button" className="z-fp-quick" onClick={cycleLayout} title="Player layout">
+                <span className="z-fp-quick-k">Layout</span>
+                <span className="z-fp-quick-v">{layout === 'stack' ? 'Studio' : layout === 'classic' ? 'Classic' : 'Lyrics'}</span>
               </button>
             </div>
 
@@ -269,6 +339,18 @@ export default function FullPlayer(p) {
                   <div className="z-info-row">
                     <span>Buffer ahead</span>
                     <strong>{stats && Number.isFinite(stats.bufferAhead) ? `${stats.bufferAhead.toFixed(1)} s` : 'n/a'}</strong>
+                  </div>
+                  <div className="z-info-row">
+                    <span>Audio output</span>
+                    <strong>{stats && /Media3/i.test(stats.engine || '') ? 'Android Media3 (device audio)' : stats && stats.webAudio ? 'Web Audio output' : 'Device default output'}</strong>
+                  </div>
+                  <div className="z-info-row">
+                    <span>Playback speed</span>
+                    <strong>{Number(s.speed || 1)}x{stats && stats.pitchLock === false ? ' · pitch free' : ''}</strong>
+                  </div>
+                  <div className="z-info-row">
+                    <span>Crossfade</span>
+                    <strong>{Number(s.crossfade || 0) ? `${Number(s.crossfade)} s` : 'Off'}</strong>
                   </div>
                   <p className="z-info-note">
                     {stats && stats.declaredQuality

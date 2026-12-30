@@ -143,3 +143,33 @@ or verify them, so only declare what your source really serves.
   a playback error and the app does not pretend it played.
 - `bitDepth`, `sampleRate`, `bitrate`, `channels` and `codec` are shown in the
   Audio tab with the label "declared by the add-on".
+
+
+## Add-on SDK v2 (Zoitify 3.4)
+
+An add-on is a declarative JSON manifest. Zoitify never downloads or runs add-on code.
+
+Fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Stable id (slug). Reinstalling replaces the same id. |
+| `name` | string | Shown name. |
+| `version` | semver string | Add-on version. |
+| `developer` | string | Developer or author name. |
+| `category` | string | One of `streaming`, `metadata`, `lyrics`, `artwork`, `discovery`, `scrobbling`, `playback`, `other`. |
+| `apiVersion` | number | Add-on API version. Current: 2. Newer manifests are rejected. |
+| `minAppVersion` | semver string | Minimum Zoitify version. |
+| `description` | string | Short description (max 300 chars). |
+| `capabilities` | string[] | What the add-on provides. `tracks` is the only capability the engine uses today. |
+| `permissions` | string[] | Declared needs, e.g. `network:archive.org`. Informational: no code runs, so the app cannot enforce more than network access by track URLs. |
+| `homepage` | https URL | Optional info page. |
+| `updateUrl` | https URL | Manifest of a newer version. Installed only after the user confirms. |
+| `tracks` | object[] | 1-500 tracks: `title`, `artist`, `album`, `duration`, `src` (https), `cover`, `codec`, `container`, `bitrate`, `sampleRate`, `bitDepth`, `channels`, `lossless`, `hires`, `dolbyAtmos`. |
+
+Quality labels (`Lossless`, `Hi-Res Lossless`, `Dolby Atmos`) are shown only when the
+manifest declares the matching fields, and the app marks them as declared by the add-on.
+
+Modules reserved for future SDK versions (names only, not executed): metadata, lyrics,
+artwork, discovery, scrobbling, playback. An add-on that declares them is shown as
+"declared only" and does not change core playback.

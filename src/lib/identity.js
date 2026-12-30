@@ -31,13 +31,52 @@ export function getUserIdentity({ settings, integrations, spotify } = {}) {
   }
 
   let avatar = ''
-  if (sp.image) avatar = sp.image
+  const localImage = String((settings && settings.profileImage) || '')
+  if (localImage) avatar = localImage
+  else if (sp.image) avatar = sp.image
   else if (dc.avatar && dc.userId) avatar = discordAvatarUrl(dc)
 
   let sub = 'Not signed in'
   if (sp.email) sub = sp.email
   else if (dc.username) sub = `@${dc.username}`
-  else if (local) sub = 'Local profile'
+  else if (local) sub = 'Saved on this device'
 
   return { name, avatar, sub, source, discordName, spotifyName }
+}
+
+// Read an image file, scale it down to a square thumbnail and return a data URL.
+// Keeps the saved profile picture small enough for localStorage.
+export function resizeImageFile(file, max = 256) {
+  return new Promise((resolve, reject) => {
+    if (!file) return reject(new Error('No picture selected'))
+    if (!/^image\//i.test(file.type || '')) return reject(new Error('Pick an image file'))
+    if (file.size > 12 * 1024 * 1024) return reject(new Error('That picture is too large. Pick one under 12 MB.'))
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const side = Math.min(img.naturalWidth || max, img.naturalHeight || max)
+        const sx = ((img.naturalWidth || side) - side) / 2
+        const sy = ((img.naturalHeight || side) - side) / 2
+        const out = Math.min(max, side)
+        const canvas = document.createElement('canvas')
+        canvas.width = out
+        canvas.height = out
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out)
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.84)
+        URL.revokeObjectURL(url)
+        if (!dataUrl || dataUrl.length > 400000) reject(new Error('Could not make that picture small enough. Pick a different one.'))
+        else resolve(dataUrl)
+      } catch (e) {
+        URL.revokeObjectURL(url)
+        reject(new Error('Could not read that picture.'))
+      }
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('Could not read that picture.'))
+    }
+    img.src = url
+  })
 }

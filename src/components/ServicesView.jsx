@@ -127,8 +127,17 @@ export function AddonsView({ app }) {
                   <strong>{a.name}</strong>
                   <span>
                     v{a.version || '1.0.0'} · {(a.tracks || []).length} {(a.tracks || []).length === 1 ? 'track' : 'tracks'}
-                    {a.description ? ` · ${a.description}` : ''}
+                    {a.developer ? ` · by ${a.developer}` : ''}
+                    {a.category ? ` · ${a.category}` : ''}
                   </span>
+                  {a.description ? <span>{a.description}</span> : null}
+                  {(a.capabilities || []).length ? (
+                    <span className="z-addon-badges">
+                      {(a.capabilities || []).slice(0, 4).map((c) => (
+                        <span className="z-qbadge" key={c}>{c}</span>
+                      ))}
+                    </span>
+                  ) : null}
                   {badges.length > 0 && (
                     <span className="z-addon-badges">
                       {badges.map((b) => (
